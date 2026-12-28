@@ -1992,7 +1992,7 @@ const Keys = (() => {
   };
 })();
 </script><script>// Dati veri al posto delle simulazioni: velocita', meteo, radio, TV, liste, app esterne
-const VERSION = '1.36';
+const VERSION = '1.37';
 let QUAL = 1; // definizione della grafica 3D, da 0,35 a 1
 let DESH = 720; // altezza del disegno, larghezza sempre 1280
 let FITK = 1; // punti veri dello schermo per ogni punto del disegno
@@ -2119,8 +2119,8 @@ class App extends Component {
   }
   noRad() { const s = this.real || this.state, tv = (x) => x === 'tv' || x === 'video'; return s.full ? tv(s.full) : tv(s.tab) || tv(s.dock); }
   spread() {
-    { const t = this.noRad() ? 0 : 1, T = performance.now(); if (t !== this.lT) { this.lA = this.lT === undefined ? t : this.low; this.lT = t; this.lS = T; } const u = this.rm && this.rm.matches ? 1 : Math.min(1, (T - this.lS) / 450); this.low = u >= 1 ? t : this.lA + (t - this.lA) * (1 - Math.pow(1 - u, 3)); }
-    const LH = DESH - 118 - 80 * this.low; if (this.dkEl) { const h = (LH + 18).toFixed(1) + 'px'; if (this.dkEl.style.height !== h) this.dkEl.style.height = h; }
+    { const t = this.noRad() ? 0 : 1, T = performance.now(); if (t !== this.rdT) { this.rdA = this.rdT === undefined ? t : this.rdLow; this.rdT = t; this.rdS = T; } const u = this.rm && this.rm.matches ? 1 : Math.min(1, (T - this.rdS) / 450); this.rdLow = u >= 1 ? t : this.rdA + (t - this.rdA) * (1 - Math.pow(1 - u, 3)); }
+    const LH = DESH - 118 - 80 * this.rdLow; if (this.dkEl) { const h = (LH + 18).toFixed(1) + 'px'; if (this.dkEl.style.height !== h) this.dkEl.style.height = h; }
     const s = this.state, p = this.p, W = !!s.full && s.full !== 'auto', full = W ? s.full : null, two = s.dock !== 'auto' && !s.full, mix = (a, b, e) => a + (b - a) * e, pic = (x) => x === 'mappe' || x === 'meteo';
     const C = [[0, 0], [.18, .07], [.36, .28], [.5, .5], [.64, .72], [.82, .93], [1, 1]], ramp = (d, a, b, f) => `linear-gradient(${d}, ` + C.map(([t, o]) => `rgba(0,0,0,${f ? 1 - o : o}) ${(a + (b - a) * t).toFixed(1)}px`).join(', ') + ')';
     // le sezioni arrivano intere fino alla barra delle icone: li' il taglio e' netto
@@ -2128,7 +2128,7 @@ class App extends Component {
     // sotto la radio, che sta a sinistra: dal basso pieno verso l'alto, scura o chiara secondo il tema
     const base = this.lt ? '233,238,244' : '11,12,14', dim = (cut, g) => {
       let d = cut.querySelector(':scope > .dim'); if (!d) { d = document.createElement('div'); d.className = 'dim'; cut.append(d); } const S = [[-150, 0], [-128, .06], [-108, .2], [-88, .43], [-68, .68], [-48, .87], [-26, .97], [-4, 1]];
-      put(d, { opacity: String(((g.L ? 1 : g.e) * this.low).toFixed(3)), background: 'linear-gradient(180deg, ' + S.map(([y, o]) => `rgba(${base},${o}) ${YB + 10 + y}px`).join(', ') + ')' });
+      put(d, { opacity: String(((g.L ? 1 : g.e) * this.rdLow).toFixed(3)), background: 'linear-gradient(180deg, ' + S.map(([y, o]) => `rgba(${base},${o}) ${YB + 10 + y}px`).join(', ') + ')' });
     };
     const put = (el, o) => { const c = el.style, k = JSON.stringify(o); if (el.pk === k) return; el.pk = k; for (const x in o) { if (x === 'mask') { c.webkitMaskImage = o.mask; c.maskImage = o.mask; } else c[x] = typeof o[x] === 'number' ? o[x].toFixed(1) + 'px' : o[x]; } };
     // orizzontale: [inizio, fine] della parte dipinta e la sua sfumatura, in coordinate dello schermo
