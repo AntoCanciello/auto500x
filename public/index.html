@@ -1996,7 +1996,7 @@ const Keys = (() => {
   };
 })();
 </script><script>// Dati veri al posto delle simulazioni: velocita', meteo, radio, TV, liste, app esterne
-const VERSION = '1.41';
+const VERSION = '1.42';
 let QUAL = 1; // definizione della grafica 3D, da 0,35 a 1
 let DESH = 720; // altezza del disegno, larghezza sempre 1280
 let FITK = 1; // punti veri dello schermo per ogni punto del disegno
@@ -2095,7 +2095,7 @@ class App extends Component {
     super();
     const k = DB.get('app', {});
     this.cfg = { tvg: '',nums: {}, ytKey: '', spd: 'gps', list: null, hist: [], prog: {}, tw: [], st: 0, ...k };
-    if (this.cfg.tvg && TV[this.cfg.tvg]) this.state.group = this.cfg.tvg; Object.assign(this.state, { vcat: this.cfg.vcat === 'game' ? 'game' : 'video', dock: ['mappe', 'phone', 'tv', 'video', 'meteo'].includes(this.cfg.dock) ? this.cfg.dock : 'auto', cat: 'auto', tab: this.cfg.dock === 'phone' ? 'auto' : 'phone', st: this.cfg.st, toast: '', miss: '', cq: '', cres: null, web: null, f: { m3u: '', epg: '', host: '', user: '', pass: '', ...(this.cfg.list || {}) }, mode: this.cfg.list && this.cfg.list.host ? 'xt' : 'm3u', linkErr: '', busy: '', vidMsg: '', cover: false, gps: null, wx: false, yt: '' });
+    if (this.cfg.tvg && TV[this.cfg.tvg]) this.state.group = this.cfg.tvg; Object.assign(this.state, { vcat: this.cfg.vcat === 'game' ? 'game' : 'video', dock: 'auto', cat: 'auto', tab: 'meteo', /* all'avvio sempre Auto a sinistra e Meteo a destra */ st: this.cfg.st, toast: '', miss: '', cq: '', cres: null, web: null, f: { m3u: '', epg: '', host: '', user: '', pass: '', ...(this.cfg.list || {}) }, mode: this.cfg.list && this.cfg.list.host ? 'xt' : 'm3u', linkErr: '', busy: '', vidMsg: '', cover: false, gps: null, wx: false, yt: '' });
     this.idx = { live: new Map(), vod: new Map() }; this.lim = 60; this.pool = { 0: [], 1: [] }; VIDS[0] = []; VIDS[1] = [];
     this.veil = {}; this.dkRef = (e) => { this.dkEl = e; }; this.ghRef = (e) => { this.elGhost = e; }; this.vRef = { L: (e) => { this.veil.L = e; }, M: (e) => { this.veil.M = e; }, R: (e) => { this.veil.R = e; } }; this.setRef = (el) => { this.setBox = el; }; this.vidRef = (el) => { this.vid = el; }; this.webRef = (el) => { this.webBox = el; };
     this.sceneRef = (el) => { this.sceneHost = el; this.fresh(); }; /* scambio destra-sinistra: il nuovo cielo nasce prima che il vecchio se ne vada, quindi si azzera solo se e' sparito davvero */
@@ -2172,7 +2172,7 @@ class App extends Component {
     if (this.elSky && this.elSky.isConnected) {
       const g = span('meteo'), o = W || g.L ? 0 : 640, l = lay(g, YB), cut = this.elSky.firstElementChild, host = cut.firstElementChild;
       put(this.elSky, { left: l.X - o, top: l.Y, width: l.w, height: l.h, mask: l.m }); put(cut, { left: G, top: G - 10, width: l.w - 2 * G, height: YB + 10 }); dim(cut, g);
-      put(host, g.L ? { left: -g.x0, top: 10, width: mix(704, 1280, Math.min(1, g.e * 1.3)), height: 640 } : { left: 430 * (1 - g.e) - g.x0, top: 10, width: 850 + 430 * g.e, height: 640 });
+      put(host, g.L ? { left: -g.x0 - 12, top: 10, width: mix(704, 1280, Math.min(1, g.e * 1.3)) + 24, height: 640 } : { left: 430 * (1 - g.e) - g.x0 - 12, top: 10, width: 850 + 430 * g.e + 24, height: 640 });
     }
     if (this.dkEl) { const z = this.side === 'L' && p > 0.002 && !W ? '1' : '0'; if (this.dkEl.style.zIndex !== z) this.dkEl.style.zIndex = z; }
   }
