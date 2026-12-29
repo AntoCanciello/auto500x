@@ -184,6 +184,16 @@ html.lt,html.lt body{background:#E9EEF4}html.lt a{color:#17212C}html.lt img[alt=
     f.onchange = () => { const x = f.files[0]; f.remove(); if (!x) return; const u = URL.createObjectURL(x), i = new Image(); i.onload = () => { const z = Math.min(1, (mode === 'full' ? 1900 : 1250) / i.width, 5000 / i.height), c = document.createElement('canvas'); c.width = Math.round(i.width * z); c.height = Math.round(i.height * z); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); { const q = c.getContext('2d').getImageData(2, Math.round(c.height / 2), 1, 1).data; shots[mode + 'C'] = `rgb(${q[0]},${q[1]},${q[2]})`; } shots[mode] = c.toDataURL('image/jpeg', .84); URL.revokeObjectURL(u); keepShots(); done(); }; i.onerror = () => { URL.revokeObjectURL(u); say('Questa immagine non si apre'); }; i.src = u; };
     f.click();
   }
+  // colori del bordo della foto, dall'alto in basso: riempiono lo spazio sotto la dissolvenza
+  function edge(mode, right, part, done) {
+    const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = 1; c.height = 16; const x = c.getContext('2d'); x.drawImage(i, right ? i.width - 3 : 2, 0, 1, i.height * part, 0, 0, 1, 16); const p = x.getImageData(0, 0, 1, 16).data; done('linear-gradient(' + Array.from({ length: 16 }, (_, n) => `rgb(${p[n * 4]},${p[n * 4 + 1]},${p[n * 4 + 2]})`).join() + ')'); }; i.src = shots[mode];
+  }
+  // foto con forma simile al riquadro: si adatta tutta; piu' larga: si taglia ai lati; piu' alta: si scorre
+  function fit(m, W, H) {
+    const g = m.querySelector('.ph img'); if (!g) return; const go = () => { const r = g.naturalWidth / g.naturalHeight / (W / H), all = r > .8; g.style.height = all ? H + 'px' : 'auto'; g.style.objectFit = r <= 1.25 ? 'fill' : 'cover'; const part = all ? 1 : Math.min(1, r), id = [m.mode, m.X0 < 1, part.toFixed(2), shots[m.mode].length].join(); if (m.eid === id) return; m.eid = id; edge(m.mode, m.X0 < 1, part, (c) => { if (m.isConnected && shots[m.mode]) { m.paper = c; paint(m); } }); };
+    if (g.complete && g.naturalWidth) go(); else g.onload = go;
+  }
+  const paint = (m) => { const [b, , Y, , H, k] = m.args; b.style.background = shots[m.mode] ? `${m.paper || 'none'} 0 ${Y}px / 100% ${H * k}px no-repeat, ${shots[m.mode + 'C'] || '#fff'}` : m.args[6] ? '#12161B' : '#fff'; };
   function mock(b, X, Y, W, H, k, dk) {
     if (!b.querySelector('style')) { const t = document.createElement('style'); t.textContent = mockCss; b.append(t); }
     const wide = W > 900, mode = wide ? 'full' : 'split', pos = [X, Y, W, H, k].map((v) => v.toFixed(1)).join(); let m = b.querySelector('.mk:not(.old)');
@@ -191,9 +201,9 @@ html.lt,html.lt body{background:#E9EEF4}html.lt a{color:#17212C}html.lt img[alt=
     if (!m) { m = document.createElement('div'); m.className = 'mk'; const first = !b.querySelector('.mk'); b.insertBefore(m, b.querySelector('.mk')); if (!first) m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, delay: 130, fill: 'backwards', easing: 'ease-out' });
       m.onclick = (e) => { const x = e.target.closest('[data-k]'); if (!x) return; const [q, v] = x.dataset.k.split(':'), again = () => { m.key = ''; if (m.isConnected) mock(...m.args); }; if (q === 'foto') { pick(v, again); return; } if (q === 'pan') MK.pan = v === '1'; else if (q === 'via') { delete shots[v]; delete shots[v + 'C']; keepShots(); } else if (q === 'on') MK.on[v] = !MK.on[v]; else if (q === 't') MK.t += +v; else if (q === 'ac') MK.ac = !MK.ac; else if (q === 'cam') MK.cam = MK.cam === v ? '' : v; else MK.room = v; again(); }; }
     m.args = [b, X, Y, W, H, k, dk]; m.pos = pos; m.mode = mode; m.X0 = Math.round(X / k); Object.assign(m.style, { left: X + 'px', top: Y + 'px', width: W + 'px', height: H + 'px', transform: `scale(${k})`, pointerEvents: 'auto' });
-    b.style.background = shots[mode] ? shots[mode + 'C'] || '#fff' : dk ? '#12161B' : '#fff';
+    paint(m); fit(m, W, H);
     const key = [wide, dk].join(); if (m.key === key) return; m.key = key; const top = m.querySelector('.sc') ? m.querySelector('.sc').scrollTop : 0, rl = m.querySelector('.rm') ? m.querySelector('.rm').scrollLeft : 0; m.className = 'mk' + (wide ? ' w' : '') + (dk ? ' dk' : '');
-    if (shots[mode]) { m.innerHTML = `<div class="sc ph"><img alt="Il tuo screenshot di alexa.com" src="${shots[mode]}"></div><div class="tl2"><button data-k="pan:1">Le tue foto</button></div>` + panel(); return; }
+    if (shots[mode]) { m.innerHTML = `<div class="sc ph"><img alt="Il tuo screenshot di alexa.com" src="${shots[mode]}"></div><div class="tl2"><button data-k="pan:1">Le tue foto</button></div>` + panel(); m.eid = ''; fit(m, W, H); return; }
     const R = MK.room, ok = (r) => R === 'Tutti' || R === r, dev = DEV.filter((x) => ok(x[2])), cams = CAM.filter((c) => ok(c[0])), h = new Date().getHours();
     m.innerHTML = (wide ? `<nav><b>Alexa</b>${[['chat', 'Chat'], ['casa', 'Casa', 1], ['cal', 'Calendario'], ['list', 'Liste'], ['bell', 'Promemoria'], ['file', 'File']].map(([i, t, o]) => `<span class="${o ? 'on' : ''}">${mi(i)}${t}</span>`).join('')}</nav><section class="ch"><h2>${h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera'}</h2><p>Come posso aiutarti?</p><div class="sg"><span>Spegni tutte le luci</span><span>Chi c'è alla porta?</span></div><div class="in">Chiedi ad Alexa<i>${mi('send', 20)}</i></div></section>` : '')
       + `<section class="pn"><div class="hd">${wide ? '' : mi('menu', 26)}<h2>Casa</h2><button class="es" data-k="pan:1">Esempio · Metti i tuoi screenshot</button></div><div class="sc"><div class="rm">${['Tutti', 'Ingresso', 'Salotto', 'Cucina', 'Camera', 'Giardino', 'Garage'].map((r) => `<button data-k="room:${r}" class="${r === R ? 'on' : ''}">${r}</button>`).join('')}</div>`
@@ -391,7 +401,7 @@ html.lt,html.lt body{background:#E9EEF4}html.lt a{color:#17212C}html.lt img[alt=
 </div>
 </sc-if>
 
-<sc-if value="{{showCasa}}"><div style="position: absolute; inset: 0; animation: {{inA}}"><div ref="{{casaRef}}" style="position: absolute; background: #15171A; display: flex; align-items: center; justify-content: center; font-size: 19px; color: #A4A9B1"></div></div><sc-if value="{{casaFull}}"><button onClick="{{casaNew}}" aria-label="Ricarica" style="animation: in .5s ease-out; position: absolute; right: 24px; top: 88px; width: 60px; height: 60px; border: 0; border-radius: 14px; background: #2B2E33; color: #F4F5F6; padding: 0; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.500 12 a7.500 7.500 0 1 1 -2.300 -5.400 L19.500 9 M19.500 4 V9 H14.500"></path></svg></button></sc-if></sc-if>
+<sc-if value="{{showCasa}}"><div style="position: absolute; inset: 0; animation: {{inA}}"><div ref="{{casaRef}}" style="position: absolute; background: #15171A; display: flex; align-items: center; justify-content: center; font-size: 19px; color: #A4A9B1"></div></div></sc-if>
 <sc-if value="{{showWeb}}">
 <div style="position: absolute; inset: 0; box-sizing: border-box; padding: 14px 24px 8px; display: flex; flex-direction: column; gap: 10px; animation: in .4s ease-out">
 <div style="display: flex; align-items: center; gap: 12px; height: 60px; flex: none; padding-right: {{webPad}}"><sc-if value="{{webBack}}"><button onClick="{{webBack}}" aria-label="Indietro" style="width: 48px; height: 56px; flex: none; border: 0; background: none; color: #F4F5F6; padding: 0"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5.500 L8 12 L14.500 18.500"></path></svg></button></sc-if><h1 style="flex: 1; min-width: 0; margin: 0; font-size: 28px; font-weight: 600">{{webTitle}}</h1><sc-if value="{{webGo}}"><button onClick="{{webGo}}" style="height: 56px; padding: 0 22px; border: 0; border-radius: 12px; background: #2B2E33; color: #fff; font-size: 19px; font-weight: 500">{{webGoTxt}}</button></sc-if></div>
@@ -538,7 +548,7 @@ html.lt,html.lt body{background:#E9EEF4}html.lt a{color:#17212C}html.lt img[alt=
 </div>
 </sc-if>
 
-<sc-if value="{{showCasa}}"><div style="position: absolute; inset: 0; animation: {{inA}}"><div ref="{{casaRef}}" style="position: absolute; background: #15171A; display: flex; align-items: center; justify-content: center; font-size: 19px; color: #A4A9B1"></div></div><sc-if value="{{casaFull}}"><button onClick="{{casaNew}}" aria-label="Ricarica" style="animation: in .5s ease-out; position: absolute; right: 24px; top: 88px; width: 60px; height: 60px; border: 0; border-radius: 14px; background: #2B2E33; color: #F4F5F6; padding: 0; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.500 12 a7.500 7.500 0 1 1 -2.300 -5.400 L19.500 9 M19.500 4 V9 H14.500"></path></svg></button></sc-if></sc-if>
+<sc-if value="{{showCasa}}"><div style="position: absolute; inset: 0; animation: {{inA}}"><div ref="{{casaRef}}" style="position: absolute; background: #15171A; display: flex; align-items: center; justify-content: center; font-size: 19px; color: #A4A9B1"></div></div></sc-if>
 <sc-if value="{{showWeb}}">
 <div style="position: absolute; inset: 0; box-sizing: border-box; padding: 14px 24px 8px; display: flex; flex-direction: column; gap: 10px; animation: in .4s ease-out">
 <div style="display: flex; align-items: center; gap: 12px; height: 60px; flex: none; padding-right: {{webPad}}"><sc-if value="{{webBack}}"><button onClick="{{webBack}}" aria-label="Indietro" style="width: 48px; height: 56px; flex: none; border: 0; background: none; color: #F4F5F6; padding: 0"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5.500 L8 12 L14.500 18.500"></path></svg></button></sc-if><h1 style="flex: 1; min-width: 0; margin: 0; font-size: 28px; font-weight: 600">{{webTitle}}</h1><sc-if value="{{webGo}}"><button onClick="{{webGo}}" style="height: 56px; padding: 0 22px; border: 0; border-radius: 12px; background: #2B2E33; color: #fff; font-size: 19px; font-weight: 500">{{webGoTxt}}</button></sc-if></div>
@@ -562,7 +572,7 @@ html.lt,html.lt body{background:#E9EEF4}html.lt a{color:#17212C}html.lt img[alt=
 <canvas ref="{{waveRef}}" aria-hidden="true" style="margin-left: 42px; opacity: {{barO}}; flex: none; width: 203px; height: 52px; display: block"></canvas>
 </div>
 
-<sc-if value="{{isFull}}" hint-placeholder-val="{{ false }}"><button onClick="{{collapse}}" aria-label="Riduci" style="position: absolute; right: 24px; top: 16px; z-index: 3; animation: in .4s ease-out; width: 60px; height: 60px; border: 0; border-radius: 14px; background: rgba(43,46,51,.85); color: #fff; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 L14 10 M14 5 V10 H19 M4 20 L10 14 M10 19 V14 H5"></path></svg></button></sc-if>
+<sc-if value="{{isFull}}" hint-placeholder-val="{{ false }}"><button onClick="{{collapse}}" aria-label="Riduci" style="position: absolute; right: 24px; top: {{minT}}; z-index: 3; animation: in .4s ease-out; width: 60px; height: 60px; border: 0; border-radius: 14px; background: rgba(43,46,51,.85); color: #fff; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 L14 10 M14 5 V10 H19 M4 20 L10 14 M10 19 V14 H5"></path></svg></button></sc-if>
 
 <div data-dark="1" role="region" aria-label="{{pl.title}}" style="position: absolute; z-index: 5; left: {{pv.l}}; top: {{pv.t}}; width: {{pv.w}}; height: {{pv.h}}; border-radius: {{pv.r}}; opacity: {{pv.o}}; visibility: {{pv.v}}; overflow: hidden; background: #000; transition: {{pv.tr}}">
 <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px">
@@ -2051,7 +2061,7 @@ const Keys = (() => {
   };
 })();
 </script><script>// Dati veri al posto delle simulazioni: velocita', meteo, radio, TV, liste, app esterne
-const VERSION = '1.50';
+const VERSION = '1.51';
 let QUAL = 1; // definizione della grafica 3D, da 0,35 a 1
 let DESH = 720; // altezza del disegno, larghezza sempre 1280
 let FITK = 1; // punti veri dello schermo per ogni punto del disegno
@@ -2232,10 +2242,10 @@ class App extends Component {
     this.cs = null;
     if (this.casaBox && this.casaBox.isConnected) {
       const g = span('casa'); if (g.L) { g.a = mix(604, 1300, g.e); g.b = mix(676, 1372, g.e); } // la pagina vera sta sopra a tutto
-      const o = W || g.L ? 0 : 640, big = s.full === 'casa', LB = LH + 18, LT = DESH - 100 - 80 * this.rdT, top = g.L ? mix(60, 0, g.e) : 0, bot = g.L ? mix(LB, DESH - 180, g.e) : mix(YB, DESH - 180, g.e), end = mix(1280, 1188, g.e), hard = 1e4;
+      const o = W || g.L ? 0 : 640, big = s.full === 'casa', LB = LH + 18, LT = DESH - 100 - 80 * this.rdT, top = g.L ? mix(60, 0, g.e) : 0, bot = g.L ? mix(LB, DESH - 180, g.e) : mix(YB, DESH - 180, g.e), end = 1280, hard = 1e4;
       const m = g.L ? [-hard, -hard, Math.min(g.a, end), Math.min(g.b, end)] : [g.a, g.b, end, end], fb = (g.L ? this.rdLow : g.e) * 22, x1 = g.L ? Math.min(g.b, end) : end, x0 = g.L ? 0 : Math.max(0, g.a);
       // la cornice non cambia mai misura: si muove solo la maschera. La pagina prende subito il posto finale (P: sinistra, sopra, destra, sotto) e resta ferma
-      this.cs = { m: [...m, bot - fb, bot], top, P: big ? [0, 0, 92, YB - (DESH - 180)] : g.L ? [0, 60, 648, YB - LT] : [644, 0, 0, 0] };
+      this.cs = { m: [...m, bot - fb, bot], top, P: big ? [0, 0, 0, YB - (DESH - 180)] : g.L ? [0, 60, 648, YB - LT] : [644, 0, 0, 0] };
       const H = g.L ? (g.b > end ? '' : ramp('90deg', g.a - x0, g.b - x0, 1)) : g.b > 0 ? ramp('90deg', g.a - x0, g.b - x0) : '', live = !!(this.panes && this.panes.casa && this.panes.casa.on);
       put(this.casaBox, { left: x0 - o, top, width: x1 - x0, height: bot - top, mask: H || 'none', opacity: live ? '0' : '1', transition: live ? 'opacity .2s .25s' : 'none' });
     }
@@ -2585,7 +2595,7 @@ class App extends Component {
     v.DH = DESH + 'px'; v.dockH = DESH - 100 + 'px'; const big = !!s.full && s.full !== 'auto', wideMap = big && s.tab === 'mappe', tight = false; const gone = this.noRad(), room = this.roomy(); v.PH = DESH - (big && !wideMap && room ? 180 : 100) + 'px'; v.dockIn = DESH - (room ? 180 : 100) + 'px'; Object.assign(v, {  barOp: gone ? 0 : 1, barVis: gone ? 'hidden' : 'visible', barWait: gone ? '.55s' : '0s' }); NavMap.el.classList.toggle('m-wide', wideMap); NavMap.el.classList.toggle('m-tall', !room);
     Object.assign(v, { barR: '720px', barB: '98px', barW2: '560px', barP: '0 24px 0 23px', fxW: '56px', barD: tight ? 'none' : 'block', barO: tight ? 0 : 1, barV: tight ? 'hidden' : 'visible', pausedO: tight && !s.playing ? 1 : 0 });
     
-    v.showMap = s.tab === 'mappe'; v.mapRef = this.mapRef; Object.assign(v, big ? { mapL: '0px', mapR: '0px', mapT: '0px', mapB: '0px', mapRad: '0px', mapPr: '76px' } : { mapL: '16px', mapR: '16px', mapT: '14px', mapB: '4px', mapRad: '18px', mapPr: '0px' }); v.DT = DESH - 720 + 'px'; v.ST = 734 - DESH + 'px'; v.webRef = this.webRef; v.casaRef = this.casaRef; v.showCasa = s.tab === 'casa'; v.casaFull = s.full === 'casa'; v.casaNew = () => N.call('paneReload', 'casa');
+    v.showMap = s.tab === 'mappe'; v.mapRef = this.mapRef; Object.assign(v, big ? { mapL: '0px', mapR: '0px', mapT: '0px', mapB: '0px', mapRad: '0px', mapPr: '76px' } : { mapL: '16px', mapR: '16px', mapT: '14px', mapB: '4px', mapRad: '18px', mapPr: '0px' }); v.DT = DESH - 720 + 'px'; v.ST = 734 - DESH + 'px'; v.webRef = this.webRef; v.casaRef = this.casaRef; v.showCasa = s.tab === 'casa'; v.casaFull = s.full === 'casa'; v.minT = s.full === 'casa' ? DESH - 168 + 'px' : '16px'; // con Casa il tasto Riduci sta nella fascia della radio, cosi' non copre la pagina
     // citta' del meteo
     if (s.wx && c.city) { const dk = lightAt(s.now).night > 0.5, k = dk && DAYS[0][1] === 'sun' ? CLEAR_NIGHT : SCENES[DAYS[0][1]]; if (s.day === 0) v.wx = { ...v.wx, label: SCENES[DAYS[0][1]][0] }; v.days[0] = { ...v.days[0], icon: k[1] }; }
     v.city = { name: c.city ? c.city.name : this.place || '', set: c.city ? c.city.name : 'Automatica' };
