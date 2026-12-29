@@ -158,7 +158,7 @@ html.lt,html.lt body{background:#E9EEF4}html.lt a{color:#17212C}html.lt img[alt=
 (() => {
   // alcune anteprime (quella di Claude, per esempio) bloccano internet: si prova davvero, e lo si dice solo se e' cosi'
   fetch('https://tiles.openfreemap.org/planet').catch(() => { window.NONET = 'Qui la mappa non riesce a collegarsi a internet. Apri la pagina in Safari o in Chrome.'; });
-  const A = () => window.APP, say = (t) => A() && A().say(t); let vol = 15, C = null, T = 0, box = null;
+  const A = () => window.APP, say = (t) => A() && A().say(t); let vol = 15, C = null, T = 0, box = {};
   const push = () => A() && A().phone(C ? { ...C } : null), end = () => { clearTimeout(T); C = null; push(); };
   window.Bridge = {
     maint: () => JSON.stringify({ demo: true, free: 41.8e9, total: 64e9, ram: 2.1e9, ramTot: 4e9, ramLow: false, cache: window.CACHED ? 0 : 86e6 }), clearCache() { setTimeout(() => { window.CACHED = 1; window.APP && APP.cleaned(); }, 900); return true; },
@@ -173,8 +173,8 @@ html.lt,html.lt body{background:#E9EEF4}html.lt a{color:#17212C}html.lt img[alt=
     site(u) { window.open(u, '_blank', 'noopener'); return true; },
     launch() { say('Sulla radio qui si apre l\'app vera'); return 'prova'; }, apps: () => '[["Impostazioni","x"],["Play Store","y"]]',
     settings() { say('Sulla radio qui si aprono le impostazioni di Android'); return true; }, store() { say('Sulla radio qui si apre il Play Store'); return true; }, playExternal() { say('Sulla radio qui si apre VLC'); return true; }, navGoogle: () => true,
-    paneShow(id, url, x, y, w, h) { const d = devicePixelRatio || 1; if (!box) { box = document.createElement('div'); document.body.append(box); } let host = ''; try { host = new URL(url).hostname.replace(/^(www|m)\./, ''); } catch (e) { /* niente */ } box.textContent = 'Sulla radio qui si vede ' + host; box.style.cssText = `position:fixed;left:${x / d}px;top:${y / d}px;width:${w / d}px;height:${h / d}px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:${document.documentElement.classList.contains('lt') ? '#F4F8FC;color:#3C4957' : '#1B1D21;color:#C3C7CE'};font:500 20px Figtree,sans-serif`; },
-    paneHide() { if (box) { box.remove(); box = null; } }, paneBack: () => false
+    paneShow(id, url, x, y, w, h) { const d = devicePixelRatio || 1; let b = box[id]; if (!b) { b = box[id] = document.createElement('div'); document.body.append(b); } let host = ''; try { host = new URL(url).hostname.replace(/^(www|m)\./, ''); } catch (e) { /* niente */ } b.textContent = 'Sulla radio qui si vede ' + host; const lt = document.documentElement.classList.contains('lt'); b.style.cssText = `position:fixed;left:${x / d}px;top:${y / d}px;width:${w / d}px;height:${h / d}px;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;border-radius:14px;background:${lt ? '#F4F8FC;color:#3C4957' : '#1B1D21;color:#C3C7CE'};font:500 ${Math.min(20, w / d / 18)}px Figtree,sans-serif`; if (id === 'casa') { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Apri ' + host; a.style.cssText = `padding:.7em 1.3em;border-radius:12px;text-decoration:none;font-weight:600;background:${lt ? '#1D2733;color:#fff' : '#F4F5F6;color:#111316'}`; b.append(a); } },
+    paneHide(id) { if (box[id]) { box[id].remove(); delete box[id]; } }, paneReload() {}, paneBack: () => false
   };
   // tasto C: finta chiamata in arrivo
   addEventListener('keydown', (e) => { if (/^c$/i.test(e.key) && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && !C && A()) { C = { st: 'ring', num: '3330000000', name: 'Chiamata di prova', at: 0, mute: false }; push(); } if (e.key === 'Escape' && A()) A().back(); });
@@ -341,6 +341,7 @@ html.lt,html.lt body{background:#E9EEF4}html.lt a{color:#17212C}html.lt img[alt=
 </div>
 </sc-if>
 
+<sc-if value="{{showCasa}}"><div style="position: absolute; left: 16px; right: {{casaR}}; top: {{casaT}}; bottom: 8px; animation: in .4s ease-out"><div ref="{{casaRef}}" style="position: absolute; inset: 0; border-radius: 14px; background: #15171A; display: flex; align-items: center; justify-content: center; font-size: 19px; color: #A4A9B1">Carico Alexa...</div></div><sc-if value="{{casaFull}}"><button onClick="{{casaNew}}" aria-label="Ricarica" style="position: absolute; right: 24px; top: 88px; width: 60px; height: 60px; border: 0; border-radius: 14px; background: #2B2E33; color: #F4F5F6; padding: 0; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.500 12 a7.500 7.500 0 1 1 -2.300 -5.400 L19.500 9 M19.500 4 V9 H14.500"></path></svg></button></sc-if></sc-if>
 <sc-if value="{{showWeb}}">
 <div style="position: absolute; inset: 0; box-sizing: border-box; padding: 14px 24px 8px; display: flex; flex-direction: column; gap: 10px; animation: in .4s ease-out">
 <div style="display: flex; align-items: center; gap: 12px; height: 60px; flex: none; padding-right: {{webPad}}"><sc-if value="{{webBack}}"><button onClick="{{webBack}}" aria-label="Indietro" style="width: 48px; height: 56px; flex: none; border: 0; background: none; color: #F4F5F6; padding: 0"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5.500 L8 12 L14.500 18.500"></path></svg></button></sc-if><h1 style="flex: 1; min-width: 0; margin: 0; font-size: 28px; font-weight: 600">{{webTitle}}</h1><sc-if value="{{webGo}}"><button onClick="{{webGo}}" style="height: 56px; padding: 0 22px; border: 0; border-radius: 12px; background: #2B2E33; color: #fff; font-size: 19px; font-weight: 500">{{webGoTxt}}</button></sc-if></div>
@@ -487,6 +488,7 @@ html.lt,html.lt body{background:#E9EEF4}html.lt a{color:#17212C}html.lt img[alt=
 </div>
 </sc-if>
 
+<sc-if value="{{showCasa}}"><div style="position: absolute; left: 16px; right: {{casaR}}; top: {{casaT}}; bottom: 8px; animation: in .4s ease-out"><div ref="{{casaRef}}" style="position: absolute; inset: 0; border-radius: 14px; background: #15171A; display: flex; align-items: center; justify-content: center; font-size: 19px; color: #A4A9B1">Carico Alexa...</div></div><sc-if value="{{casaFull}}"><button onClick="{{casaNew}}" aria-label="Ricarica" style="position: absolute; right: 24px; top: 88px; width: 60px; height: 60px; border: 0; border-radius: 14px; background: #2B2E33; color: #F4F5F6; padding: 0; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.500 12 a7.500 7.500 0 1 1 -2.300 -5.400 L19.500 9 M19.500 4 V9 H14.500"></path></svg></button></sc-if></sc-if>
 <sc-if value="{{showWeb}}">
 <div style="position: absolute; inset: 0; box-sizing: border-box; padding: 14px 24px 8px; display: flex; flex-direction: column; gap: 10px; animation: in .4s ease-out">
 <div style="display: flex; align-items: center; gap: 12px; height: 60px; flex: none; padding-right: {{webPad}}"><sc-if value="{{webBack}}"><button onClick="{{webBack}}" aria-label="Indietro" style="width: 48px; height: 56px; flex: none; border: 0; background: none; color: #F4F5F6; padding: 0"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5.500 L8 12 L14.500 18.500"></path></svg></button></sc-if><h1 style="flex: 1; min-width: 0; margin: 0; font-size: 28px; font-weight: 600">{{webTitle}}</h1><sc-if value="{{webGo}}"><button onClick="{{webGo}}" style="height: 56px; padding: 0 22px; border: 0; border-radius: 12px; background: #2B2E33; color: #fff; font-size: 19px; font-weight: 500">{{webGoTxt}}</button></sc-if></div>
@@ -698,7 +700,8 @@ const TABS = [
   ['phone', 'Telefono', 'M7.200 3.500 L9.600 8.300 L7.800 10.200 C8.900 12.700 11.300 15.100 13.800 16.200 L15.700 14.400 L20.500 16.800 C20.500 19 19 20.500 16.800 20.500 C10 20.500 3.500 14 3.500 7.200 C3.500 5 5 3.500 7.200 3.500 Z'],
   ['tv', 'TV', 'M5 4.500 H19 A2 2 0 0 1 21 6.500 V15 A2 2 0 0 1 19 17 H5 A2 2 0 0 1 3 15 V6.500 A2 2 0 0 1 5 4.500 Z M8 20.500 H16'],
   ['video', 'Media', PLAY],
-  ['meteo', 'Meteo', CLOUD]
+  ['meteo', 'Meteo', CLOUD],
+  ['casa', 'Casa', 'M4 11 L12 4.500 L20 11 M6.500 9.500 V19.500 H17.500 V9.500 M10 19.500 V14 H14 V19.500']
 ];
 // ordine come in Cockpit: l'indice e' la posizione nella tavola dei loghi
 const RADIO = ['Radio Deejay', 'TGcom24', 'RTL 102.5', 'RDS', 'Radio Italia', 'R101', 'Radio Kiss Kiss', 'Radio Monte Carlo', 'Rai Radio 2'];
@@ -1998,7 +2001,7 @@ const Keys = (() => {
   };
 })();
 </script><script>// Dati veri al posto delle simulazioni: velocita', meteo, radio, TV, liste, app esterne
-const VERSION = '1.46';
+const VERSION = '1.47';
 let QUAL = 1; // definizione della grafica 3D, da 0,35 a 1
 let DESH = 720; // altezza del disegno, larghezza sempre 1280
 let FITK = 1; // punti veri dello schermo per ogni punto del disegno
@@ -2043,6 +2046,8 @@ const OUT = {
   'Google Maps': [['com.google.android.apps.maps'], ['maps']], Waze: [['com.waze'], ['waze']], CarPlay: [['com.zjinnova.zlink', 'com.zjinnova.zlink5', 'com.suding.speedplay', 'com.syu.carlink'], ['zlink', 'tlink', 'speedplay', 'carplay', 'car play', 'carlink', 'autokit', 'z-link']]
 };
 // giochi: nome sul riquadro, colore, disegno dell'icona
+// la casa: il sito di Alexa, tenuto pronto quando si cambia sezione
+const CASA = { id: 'casa', tab: 'casa', keep: true, url: 'https://www.alexa.com/' };
 const GAMES = [
   ['PlayStation', 'Dalla tua console', '#0062B8', 'M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.991.636.18.76.814.76 1.505v5.875c2.441 1.193 4.362-.002 4.362-3.152 0-3.237-1.126-4.675-4.438-5.827-1.307-.448-3.728-1.186-5.39-1.502zm4.656 16.241l6.296-2.275c.715-.258.826-.625.246-.818-.586-.192-1.637-.139-2.357.123l-4.205 1.5V14.98l.24-.085s1.201-.42 2.913-.615c1.696-.18 3.785.03 5.437.661 1.848.601 2.04 1.472 1.576 2.072-.465.6-1.622 1.036-1.622 1.036l-8.544 3.107V18.86zM1.807 18.6c-1.9-.545-2.214-1.668-1.352-2.32.801-.586 2.16-1.052 2.16-1.052l5.615-2.013v2.313L4.205 17c-.705.271-.825.632-.239.826.586.195 1.637.15 2.343-.12L8.247 17v2.074c-.12.03-.256.044-.39.073-1.939.331-3.996.196-6.038-.479z', ''],
   ['Xbox', 'In cloud, senza console', '#107C10', 'M4.102 21.033C6.211 22.881 8.977 24 12 24c3.026 0 5.789-1.119 7.902-2.967 1.877-1.912-4.316-8.709-7.902-11.417-3.582 2.708-9.779 9.505-7.898 11.417zm11.16-14.406c2.5 2.961 7.484 10.313 6.076 12.912C23.002 17.48 24 14.861 24 12.004c0-3.34-1.365-6.362-3.57-8.536 0 0-.027-.022-.082-.042-.063-.022-.152-.045-.281-.045-.592 0-1.985.434-4.805 3.246zM3.654 3.426c-.057.02-.082.041-.086.042C1.365 5.642 0 8.664 0 12.004c0 2.854.998 5.473 2.661 7.533-1.401-2.605 3.579-9.951 6.08-12.91-2.82-2.813-4.216-3.245-4.806-3.245-.131 0-.223.021-.281.046v-.002zM12 3.551S9.055 1.828 6.755 1.746c-.903-.033-1.454.295-1.521.339C7.379.646 9.659 0 11.984 0H12c2.334 0 4.605.646 6.766 2.085-.068-.046-.615-.372-1.52-.339C14.946 1.828 12 3.545 12 3.545v.006z', 'https://www.xbox.com/it-IT/play'],
@@ -2099,7 +2104,7 @@ class App extends Component {
     this.veil = {}; this.dkRef = (e) => { this.dkEl = e; }; this.ghRef = (e) => { this.elGhost = e; }; this.vRef = { L: (e) => { this.veil.L = e; }, M: (e) => { this.veil.M = e; }, R: (e) => { this.veil.R = e; } }; this.setRef = (el) => { this.setBox = el; }; this.vidRef = (el) => { this.vid = el; }; this.webRef = (el) => { this.webBox = el; };
     this.sceneRef = (el) => { this.sceneHost = el; this.fresh(); }; /* scambio destra-sinistra: il nuovo cielo nasce prima che il vecchio se ne vada, quindi si azzera solo se e' sparito davvero */
     const keep = (k, f) => (el) => { if (el) { this[k] = el; if (f) f(); } else queueMicrotask(() => { if (this[k] && !this[k].isConnected) { this[k] = null; if (f) f(); } }); };
-    this.skyRef = keep('skyHost', () => this.fresh()); this.skyBox = keep('elSky'); this.webRef = keep('webBox'); this.low = this.cfg.gfx === 'light' || (this.cfg.gfx !== '3d' && this.cfg.lowV === VERSION); this.why = this.low ? 'il 3D non funzionava' : '';
+    this.skyRef = keep('skyHost', () => this.fresh()); this.skyBox = keep('elSky'); this.webRef = keep('webBox'); this.casaRef = keep('casaBox'); this.low = this.cfg.gfx === 'light' || (this.cfg.gfx !== '3d' && this.cfg.lowV === VERSION); this.why = this.low ? 'il 3D non funzionava' : '';
     this.look(); NavMap.setVoice(this.cfg.voice === true);
     this.mapRef = (el) => { if (!el) return; this.mapHost = el; el.append(NavMap.el); NavMap.init(this.hooks(), this.cfg.gfx === 'light' ? 'flat' : 'vec'); };
     const i = N.json('info') || {}; this.info = i; this.cfg.spd = this.cfg.spdSet || (i.emu ? 'demo' : 'gps'); // sul simulatore l'auto cammina da sola, sulla radio comanda il GPS
@@ -2435,12 +2440,19 @@ class App extends Component {
   }
   // pagina aperta in una delle due meta'
   webAny() { const s = this.state; return s.web && (s.web.tab === s.tab || s.web.tab === s.dock) ? s.web : null; }
+  // le pagine sullo schermo possono essere due: Casa in una meta', un sito della TV o dei Media nell'altra
   pane() {
-    const w = this.webAny(), s = this.state, id = w ? w.id : '';
-    if (this.pid && this.pid !== id) { N.call('paneHide', this.pid, this.pkeep); this.pid = ''; this.prc = ''; }
-    if (!w || !this.webBox) return; const b = this.webBox.getBoundingClientRect(), d = devicePixelRatio || 1, rc = [b.left, b.top, b.width, b.height].map((x) => Math.round(x * d)).join(','), off = s.carplay || s.miss || s.cover || (s.full && s.full !== w.tab) || s.swap || this.drag || this.p > 0.01 && this.p < 0.99 || this.q > 0.01;
-    if (off || rc !== this.plast) { this.plast = rc; this.pcalm = 0; if (this.prc) { N.call('paneHide', id, true); this.prc = ''; } this.pid = id; this.pkeep = !!w.keep; return; }
-    if (++this.pcalm < 4 || this.prc === rc) return; this.prc = rc; this.pid = id; this.pkeep = !!w.keep; const a = rc.split(',').map(Number); N.call('paneShow', id, w.url, a[0], a[1], a[2], a[3]);
+    const s = this.state, w = this.webAny(), W = {}, d = devicePixelRatio || 1, H = this.panes || (this.panes = {});
+    if (w && this.webBox) W[w.id] = [w, this.webBox, s.cover];
+    if (this.casaBox && (s.full ? s.full === 'casa' : s.tab === 'casa' || s.dock === 'casa')) W.casa = [CASA, this.casaBox, false];
+    for (const id in H) if (!W[id]) { N.call('paneHide', id, H[id].keep); delete H[id]; }
+    this.pid = Object.keys(W).pop() || '';
+    for (const id in W) {
+      const [e, el, cov] = W[id], h = H[id] || (H[id] = { last: '', calm: 0, on: '' }), b = el.getBoundingClientRect(), rc = [b.left, b.top, b.width, b.height].map((x) => Math.round(x * d)).join(','); h.keep = !!e.keep;
+      const off = s.carplay || s.miss || cov || (s.full && s.full !== e.tab) || s.swap || this.drag || this.p > 0.01 && this.p < 0.99 || this.q > 0.01;
+      if (off || rc !== h.last) { h.last = rc; h.calm = 0; if (h.on) { N.call('paneHide', id, true); h.on = ''; } continue; }
+      if (++h.calm < 4 || h.on === rc) continue; h.on = rc; const a = rc.split(',').map(Number); N.call('paneShow', id, e.url, a[0], a[1], a[2], a[3]);
+    }
   }
   hooks() {
     return { meteo: () => this.tap('meteo'), key: () => (this.cfg.ttKey || '').trim(), favs: () => this.cfg.favs || {}, setFav: (k, p) => { this.save({ favs: { ...(this.cfg.favs || {}), [k]: p } }); this.say((k === 'casa' ? 'Casa salvata' : 'Lavoro salvato')); }, recents: () => this.cfg.places || [], recent: (p) => this.save({ places: [p, ...(this.cfg.places || []).filter((x) => Math.abs(x.lat - p.lat) > 1e-4 || Math.abs(x.lng - p.lng) > 1e-4)].slice(0, 8) }), voiced: (on) => { this.save({ voice: on }); this.setState({}); }, done: () => this.say('Sei arrivato'),
@@ -2481,7 +2493,7 @@ class App extends Component {
   }
   // tasto Indietro di Android
   back() {
-    if (Keys.open) { Keys.hide(); return; } const s = this.state; if (s.miss) this.setState({ miss: '' }); else if (this.sees('mappe') && NavMap.back()) return; else if (this.webAny() && N.call('paneBack', this.pid)) return; else if (s.web) this.closeWeb(); else if (s.carplay) this.setState({ carplay: false }); else if (s.big) this.shrink(); else if (s.play) this.close(); else if (s.setup && s.linked) this.morph({ setup: false }); else if (this.sees('video') && s.app !== null) this.morph({ app: null, q: '' });
+    if (Keys.open) { Keys.hide(); return; } const s = this.state; if (s.miss) this.setState({ miss: '' }); else if (this.sees('mappe') && NavMap.back()) return; else if (this.pid && N.call('paneBack', this.pid)) return; else if (s.web) this.closeWeb(); else if (s.carplay) this.setState({ carplay: false }); else if (s.big) this.shrink(); else if (s.play) this.close(); else if (s.setup && s.linked) this.morph({ setup: false }); else if (this.sees('video') && s.app !== null) this.morph({ app: null, q: '' });
     else if (s.tab === 'set' && s.page !== 'main') this.setState({ page: 'main' }); else if (s.full) this.morph({ full: null });
   }
   // con il lato sinistro allargato si disegna quella sezione, senza dimenticare cosa c'era a destra
@@ -2489,7 +2501,7 @@ class App extends Component {
   renderVals() {
     const R = this.state; this.real = R; let L = null;
     try {
-      if (!R.full && ['tv', 'video', 'meteo'].includes(R.dock)) { this.state = { ...R, tab: R.dock }; L = this.vals(); const top = R.dock === 'meteo' ? 0 : 60; L.LT = top + 'px'; L.PH = 'calc(100% - ' + top + 'px)'; L.wxS = '23px'; L.inA = 'none'; }
+      if (!R.full && ['tv', 'video', 'meteo', 'casa'].includes(R.dock)) { this.state = { ...R, tab: R.dock }; L = this.vals(); const top = R.dock === 'meteo' ? 0 : 60; L.LT = top + 'px'; L.PH = 'calc(100% - ' + top + 'px)'; L.wxS = '23px'; L.inA = 'none'; }
       this.state = R.dock !== 'auto' && R.full === R.dock ? { ...R, tab: R.dock } : R; const v = this.vals(); v.paneL = L; if (L && R.play && R.play.tab === R.dock) v.pv = { ...L.pv, l: R.big ? '0px' : '28px', t: R.big ? '0px' : '66px', r: R.big ? '0px' : '16px' }; if (R.swap) v.pv = { ...v.pv, o: 0, v: 'hidden' };
       // il video compare gia' al suo posto e svanisce dov'era: si muove solo se e' gia' visibile (tutto schermo)
       const P = v.pv, now = performance.now(); if (!P.o) this.pvOn = 0; else if (!this.pvOn || this.pvTab !== R.play.tab) { this.pvOn = now; this.pvTab = R.play.tab; } const was = this.pvOn && now - this.pvOn > 150; if (P.o) this.pvAt = { l: P.l, t: P.t, w: P.w, h: P.h, r: P.r }; else if (this.pvAt) Object.assign(P, this.pvAt);
@@ -2504,7 +2516,7 @@ class App extends Component {
     v.DH = DESH + 'px'; v.dockH = DESH - 100 + 'px'; const big = !!s.full && s.full !== 'auto', wideMap = big && s.tab === 'mappe', tight = false; const gone = this.noRad(), room = this.roomy(); v.PH = DESH - (big && !wideMap && room ? 180 : 100) + 'px'; v.dockIn = DESH - (room ? 180 : 100) + 'px'; Object.assign(v, {  barOp: gone ? 0 : 1, barVis: gone ? 'hidden' : 'visible', barWait: gone ? '.55s' : '0s' }); NavMap.el.classList.toggle('m-wide', wideMap); NavMap.el.classList.toggle('m-tall', !room);
     Object.assign(v, { barR: '720px', barB: '98px', barW2: '560px', barP: '0 24px 0 23px', fxW: '56px', barD: tight ? 'none' : 'block', barO: tight ? 0 : 1, barV: tight ? 'hidden' : 'visible', pausedO: tight && !s.playing ? 1 : 0 });
     
-    v.showMap = s.tab === 'mappe'; v.mapRef = this.mapRef; Object.assign(v, big ? { mapL: '0px', mapR: '0px', mapT: '0px', mapB: '0px', mapRad: '0px', mapPr: '76px' } : { mapL: '16px', mapR: '16px', mapT: '14px', mapB: '4px', mapRad: '18px', mapPr: '0px' }); v.DT = DESH - 720 + 'px'; v.ST = 734 - DESH + 'px'; v.webRef = this.webRef;
+    v.showMap = s.tab === 'mappe'; v.mapRef = this.mapRef; Object.assign(v, big ? { mapL: '0px', mapR: '0px', mapT: '0px', mapB: '0px', mapRad: '0px', mapPr: '76px' } : { mapL: '16px', mapR: '16px', mapT: '14px', mapB: '4px', mapRad: '18px', mapPr: '0px' }); v.DT = DESH - 720 + 'px'; v.ST = 734 - DESH + 'px'; v.webRef = this.webRef; v.casaRef = this.casaRef; v.showCasa = s.tab === 'casa'; v.casaR = s.full === 'casa' ? '100px' : '16px'; v.casaFull = s.full === 'casa'; v.casaT = s.tab === s.dock ? '0px' : '14px'; v.casaNew = () => N.call('paneReload', 'casa');
     // citta' del meteo
     if (s.wx && c.city) { const dk = lightAt(s.now).night > 0.5, k = dk && DAYS[0][1] === 'sun' ? CLEAR_NIGHT : SCENES[DAYS[0][1]]; if (s.day === 0) v.wx = { ...v.wx, label: SCENES[DAYS[0][1]][0] }; v.days[0] = { ...v.days[0], icon: k[1] }; }
     v.city = { name: c.city ? c.city.name : this.place || '', set: c.city ? c.city.name : 'Automatica' };
