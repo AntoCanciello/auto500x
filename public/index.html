@@ -572,7 +572,7 @@ html.lt,html.lt body{background:#E9EEF4}html.lt a{color:#17212C}html.lt img[alt=
 <canvas ref="{{waveRef}}" aria-hidden="true" style="margin-left: 42px; opacity: {{barO}}; flex: none; width: 203px; height: 52px; display: block"></canvas>
 </div>
 
-<sc-if value="{{isFull}}" hint-placeholder-val="{{ false }}"><button onClick="{{collapse}}" aria-label="Riduci" style="position: absolute; right: 24px; top: {{minT}}; z-index: 3; animation: in .4s ease-out; width: 60px; height: 60px; border: 0; border-radius: 14px; background: rgba(43,46,51,.85); color: #fff; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 L14 10 M14 5 V10 H19 M4 20 L10 14 M10 19 V14 H5"></path></svg></button></sc-if>
+<sc-if value="{{isFull}}" hint-placeholder-val="{{ false }}"><button onClick="{{collapse}}" aria-label="Riduci" style="position: absolute; right: 24px; top: 16px; z-index: 3; animation: in .4s ease-out; width: 60px; height: 60px; border: 0; border-radius: 14px; background: rgba(43,46,51,.85); color: #fff; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 L14 10 M14 5 V10 H19 M4 20 L10 14 M10 19 V14 H5"></path></svg></button></sc-if>
 
 <div data-dark="1" role="region" aria-label="{{pl.title}}" style="position: absolute; z-index: 5; left: {{pv.l}}; top: {{pv.t}}; width: {{pv.w}}; height: {{pv.h}}; border-radius: {{pv.r}}; opacity: {{pv.o}}; visibility: {{pv.v}}; overflow: hidden; background: #000; transition: {{pv.tr}}">
 <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px">
@@ -2061,7 +2061,7 @@ const Keys = (() => {
   };
 })();
 </script><script>// Dati veri al posto delle simulazioni: velocita', meteo, radio, TV, liste, app esterne
-const VERSION = '1.51';
+const VERSION = '1.52';
 let QUAL = 1; // definizione della grafica 3D, da 0,35 a 1
 let DESH = 720; // altezza del disegno, larghezza sempre 1280
 let FITK = 1; // punti veri dello schermo per ogni punto del disegno
@@ -2595,7 +2595,7 @@ class App extends Component {
     v.DH = DESH + 'px'; v.dockH = DESH - 100 + 'px'; const big = !!s.full && s.full !== 'auto', wideMap = big && s.tab === 'mappe', tight = false; const gone = this.noRad(), room = this.roomy(); v.PH = DESH - (big && !wideMap && room ? 180 : 100) + 'px'; v.dockIn = DESH - (room ? 180 : 100) + 'px'; Object.assign(v, {  barOp: gone ? 0 : 1, barVis: gone ? 'hidden' : 'visible', barWait: gone ? '.55s' : '0s' }); NavMap.el.classList.toggle('m-wide', wideMap); NavMap.el.classList.toggle('m-tall', !room);
     Object.assign(v, { barR: '720px', barB: '98px', barW2: '560px', barP: '0 24px 0 23px', fxW: '56px', barD: tight ? 'none' : 'block', barO: tight ? 0 : 1, barV: tight ? 'hidden' : 'visible', pausedO: tight && !s.playing ? 1 : 0 });
     
-    v.showMap = s.tab === 'mappe'; v.mapRef = this.mapRef; Object.assign(v, big ? { mapL: '0px', mapR: '0px', mapT: '0px', mapB: '0px', mapRad: '0px', mapPr: '76px' } : { mapL: '16px', mapR: '16px', mapT: '14px', mapB: '4px', mapRad: '18px', mapPr: '0px' }); v.DT = DESH - 720 + 'px'; v.ST = 734 - DESH + 'px'; v.webRef = this.webRef; v.casaRef = this.casaRef; v.showCasa = s.tab === 'casa'; v.casaFull = s.full === 'casa'; v.minT = s.full === 'casa' ? DESH - 168 + 'px' : '16px'; // con Casa il tasto Riduci sta nella fascia della radio, cosi' non copre la pagina
+    v.showMap = s.tab === 'mappe'; v.mapRef = this.mapRef; Object.assign(v, big ? { mapL: '0px', mapR: '0px', mapT: '0px', mapB: '0px', mapRad: '0px', mapPr: '76px' } : { mapL: '16px', mapR: '16px', mapT: '14px', mapB: '4px', mapRad: '18px', mapPr: '0px' }); v.DT = DESH - 720 + 'px'; v.ST = 734 - DESH + 'px'; v.webRef = this.webRef; v.casaRef = this.casaRef; v.showCasa = s.tab === 'casa'; v.casaFull = s.full === 'casa'; if (s.full === 'casa') v.isFull = false; // in Casa niente tasto Riduci: si torna con il doppio tocco sull'icona
     // citta' del meteo
     if (s.wx && c.city) { const dk = lightAt(s.now).night > 0.5, k = dk && DAYS[0][1] === 'sun' ? CLEAR_NIGHT : SCENES[DAYS[0][1]]; if (s.day === 0) v.wx = { ...v.wx, label: SCENES[DAYS[0][1]][0] }; v.days[0] = { ...v.days[0], icon: k[1] }; }
     v.city = { name: c.city ? c.city.name : this.place || '', set: c.city ? c.city.name : 'Automatica' };
