@@ -1998,7 +1998,7 @@ const Keys = (() => {
   };
 })();
 </script><script>// Dati veri al posto delle simulazioni: velocita', meteo, radio, TV, liste, app esterne
-const VERSION = '1.44';
+const VERSION = '1.45';
 let QUAL = 1; // definizione della grafica 3D, da 0,35 a 1
 let DESH = 720; // altezza del disegno, larghezza sempre 1280
 let FITK = 1; // punti veri dello schermo per ogni punto del disegno
@@ -2523,10 +2523,10 @@ class App extends Component {
     if (P && P.app === 5 && LIB[P.i]) { const x = LIB[P.i]; if (x[2] === 'vod') v.pl.sub = v.pl.sub.replace(/, $/, ''); if (x[2] === 'live' && !v.pl.title) { v.pl.title = x[0]; v.pl.sub = 'In diretta'; } if (x[2] === 'live' && x[4].img) { v.plLogo = true; v.plApp = false; v.pl.bg = '#1E2024'; v.pl.extra = css(x[4].img, 'contain'); } }
     // app ufficiali
     v.apps = v.apps.map((a, i) => (i > 1 && i < 5 ? { ...a, open: () => { this.save({}); this.openOut(APPS[i]); } } : { ...a, open: () => { if (i === 0 && !c.ytKey.trim()) { this.openWeb({ id: 'yt', keep: true, title: 'YouTube', url: 'https://m.youtube.com/?hl=it&gl=IT' }); return; } a.open(); if (i === 0) this.ytLoad(''); if (i === 1) this.twLoad(''); } }));
-    // Media: Video a sinistra, Gaming a destra. I giochi sono app a parte e non si aprono con l'auto in movimento
+    // Media: Video a sinistra, Gaming a destra. I giochi sono app e siti a parte
     const game = s.vcat === 'game'; v.medTabs = [['video', 'Video'], ['game', 'Gaming']].map(([k, t]) => { const on = (k === 'game') === game; return { t, on, bg: on ? '#44474E' : 'transparent', fg: on ? '#FFFFFF' : '#B4B9C1', pick: () => { this.setState({ vcat: k }); this.save({ vcat: k }); } }; });
     // PlayStation e' un'app; Xbox e Afterplay sono siti e vanno in Chrome, perche' i giochi in una pagina interna non hanno tutto quello che serve
-    v.games = !game ? [] : GAMES.map(([name, sub, bg, d, url], i) => ({ name, sub, ibg: bg, d, m: 'g' + i, span: i === 2 ? '1 / -1' : v.apps[0].span === 'auto' ? 'auto' : 'span 3', isz: i === 2 ? '80px' : '64px', gsz: i === 2 ? '50px' : '40px', fsz: i === 2 ? '30px' : '25px', open: () => { if (s.cover) { this.say('I giochi si aprono ad auto ferma.'); return; } if (s.playing) this.setState({ playing: false }); if (!url) this.openOut(name); else if (!N.call('site', url)) this.setState({ miss: 'Chrome' }); } })); if (game) v.apps = [];
+    v.games = !game ? [] : GAMES.map(([name, sub, bg, d, url], i) => ({ name, sub, ibg: bg, d, m: 'g' + i, span: i === 2 ? '1 / -1' : v.apps[0].span === 'auto' ? 'auto' : 'span 3', isz: i === 2 ? '80px' : '64px', gsz: i === 2 ? '50px' : '40px', fsz: i === 2 ? '30px' : '25px', open: () => { if (s.playing) this.setState({ playing: false }); if (!url) this.openOut(name); else if (!N.call('site', url)) this.setState({ miss: 'Chrome' }); } })); if (game) v.apps = [];
     v.openCarplay = () => { if (!launch('CarPlay')) this.setState({ carplay: true }); }; v.cpMsg = 'Non trovo ancora l\'app CarPlay della radio. La cerchiamo insieme in Tutte le app.'; 
     const ms = s.miss || this.missWas || ''; this.missWas = ms; const mi = APPS.indexOf(ms); v.closeEx = () => this.setState({ miss: '' });
     v.ex = { name: SEARCH[ms] || ms, pos: TILE(9 + Math.max(0, mi)), ic: mi < 0 ? 0 : 1, o: s.miss ? 1 : 0, tr: s.miss ? 'none' : 'scale(.94)', v: s.miss ? 'visible' : 'hidden', msg: 'Non è ancora installata. Scaricala e fai l\'accesso una volta sola: da quel momento questa icona la apre subito.', get: () => { if (!N.call('store', SEARCH[ms] || ms)) this.say('Qui il Play Store non c\'è.'); } };
