@@ -2064,7 +2064,7 @@ const Keys = (() => {
   };
 })();
 </script><script>// Dati veri al posto delle simulazioni: velocita', meteo, radio, TV, liste, app esterne
-const VERSION = '1.57';
+const VERSION = '1.58';
 let QUAL = 1; // definizione della grafica 3D, da 0,35 a 1
 let DESH = 720; // altezza del disegno, larghezza sempre 1280
 let FITK = 1; // punti veri dello schermo per ogni punto del disegno
@@ -2258,7 +2258,7 @@ class App extends Component {
       const c0 = (win ? (this.cfg.ringCol === 'light' ? '255,255,255' : '18,18,18') : this.lt ? '223,230,238' : '21,23,26').split(',').map(Number), c1 = (this.lt ? '233,238,244' : '11,12,14').split(',').map(Number), y0 = YB - (win ? 84 : 150), y1 = YB - (win ? 6 : 14);
       const bg = 'linear-gradient(180deg, ' + C.map(([t, o]) => `rgb(${c0.map((v, i) => Math.round(v + (c1[i] - v) * o * fd)).join()}) ${(y0 + (y1 - y0) * t - top).toFixed(1)}px`).join(', ') + ')';
       const H = g.L ? (g.b > end ? '' : ramp('90deg', g.a - x0, g.b - x0, 1)) : g.b > 0 ? ramp('90deg', g.a - x0, g.b - x0) : '', live = (ring && sim) || !!(this.panes && this.panes[id] && this.panes[id].on);
-      put(el, { left: x0 - o, top, width: x1 - x0, height: bot - top, paddingBottom: 84 * fd, boxSizing: 'border-box', background: bg, mask: H || 'none', opacity: live ? '0' : '1', transition: live ? 'opacity .2s .25s' : 'none' });
+      put(el, { left: x0 - o, top, width: x1 - x0, height: bot - top, paddingBottom: 84 * fd, paddingLeft: g.L ? 0 : Math.max(0, mix(640, 0, g.e) - x0), paddingRight: g.L ? Math.max(0, x1 - mix(640, 1280, g.e)) : 0, /* il contenuto si centra sulla meta' vera, senza contare la sfumatura */ boxSizing: 'border-box', background: bg, mask: H || 'none', opacity: live ? '0' : '1', transition: live ? 'opacity .2s .25s' : 'none' });
     }
     if (this.dkEl) { const z = this.side === 'L' && p > 0.002 && !W ? '1' : '0'; if (this.dkEl.style.zIndex !== z) this.dkEl.style.zIndex = z; }
   }
