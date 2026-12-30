@@ -2076,7 +2076,7 @@ const Keys = (() => {
   };
 })();
 </script><script>// Dati veri al posto delle simulazioni: velocita', meteo, radio, TV, liste, app esterne
-const VERSION = '1.66';
+const VERSION = '1.67';
 let QUAL = 1; // definizione della grafica 3D, da 0,35 a 1
 let DESH = 720; // altezza del disegno, larghezza sempre 1280
 let FITK = 1; // punti veri dello schermo per ogni punto del disegno
@@ -2088,7 +2088,7 @@ const N = {
 };
 const prox = (u) => u;
 const DB = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* pieno */ } } };
-const getText = async (u, ms = 60000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(prox(u), { signal: c.signal }); if (!r.ok) throw new Error('errore ' + r.status); return await r.text(); } finally { clearTimeout(t); } };
+const getText = async (u, ms = 60000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(prox(u), { signal: c.signal }); if (!r.ok) throw Object.assign(new Error('errore ' + r.status), { code: r.status }); return await r.text(); } finally { clearTimeout(t); } };
 const getJson = async (u, ms) => JSON.parse(await getText(u, ms));
 const hhmm = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const dur = (z) => (z >= 3600 ? Math.floor(z / 3600) + ':' + String(Math.floor(z / 60) % 60).padStart(2, '0') : Math.floor(z / 60)) + ':' + String(z % 60).padStart(2, '0'); // durata di una chiamata
@@ -2158,6 +2158,10 @@ async function readM3u(url, tick) {
   }
   return { items: out, epg: head ? head[1].split(',')[0] : '' };
 }
+// il link incollato puo' portarsi dietro caratteri invisibili, virgolette o testo intorno
+const cleanUrl = (t) => { t = String(t || '').replace(/[\u200b-\u200f\u2028-\u202e\u2060\ufeff]/g, '').trim(); const m = t.match(/https?:\/\/[^"'<>«»“”]+/i); return (m ? m[0] : t).replace(/\s+/g, '').replace(/&amp;/gi, '&').replace(/^(?!https?:)/i, 'http://'); };
+// un link get.php contiene server, utente e password: se il fornitore tiene spento il link, si entra con quelli
+const fromLink = (t) => { try { const u = new URL(t), user = u.searchParams.get('username'), pass = u.searchParams.get('password'); return user && pass ? { host: u.origin + u.pathname.replace(/\/[^/]*$/, ''), user, pass } : null; } catch (e) { return null; } };
 async function readXtream(f, tick) {
   const host = f.host.trim().replace(/\/+$/, '').replace(/^(?!https?:)/i, 'http://'), u = encodeURIComponent(f.user.trim()), w = encodeURIComponent(f.pass.trim()), api = `${host}/player_api.php?username=${u}&password=${w}`;
   const me = await getJson(api, 30000); if (!me.user_info || Number(me.user_info.auth) === 0) throw new Error('utente o password non corretti');
@@ -2423,12 +2427,12 @@ class App extends Component {
     this.busyLink = true; this.setState({ busy: 'Collego...', linkErr: '' });
     const tick = (n) => this.setState({ busy: 'Leggo la lista: ' + n });
     try {
-      const r = xt ? await readXtream(f, tick) : await readM3u(f.m3u.replace(/\s+/g, '').replace(/^(?!https?:)/i, 'http://'), tick);
+      let api = xt; const link = cleanUrl(f.m3u), r = xt ? await readXtream(f, tick) : await readM3u(link, tick).catch(async (e) => { const x = fromLink(link); if (!x || e.name === 'AbortError') throw e; try { const y = await readXtream(x, tick); if (!y.items.length) throw e; Object.assign(f, x); api = true; return y; } catch (n) { throw e; } });
       if (!r.items.length) throw new Error('la lista è vuota');
       this.api = r.api || ''; this.linkN = 0; EPG.clear(); this.fill(r.items); this.setState({ sec: 'live', q: '' });
-      this.save({ list: xt ? { host: f.host, user: f.user, pass: f.pass } : { m3u: f.m3u, epg: f.epg } });
-      this.guideU = xt ? '' : (f.epg || r.epg).replace(/\s+/g, ''); this.guideN = 0; this.guide(this.guideU);
-    } catch (e) { if (!quiet) this.setState({ linkErr: 'Non riesco a collegarmi: ' + (e.name === 'AbortError' ? 'il server non risponde' : e.message) + '.' }); else { if (!this.linkN) this.say('La lista canali non risponde. Riprovo da solo.'); this.linkN = (this.linkN || 0) + 1; clearTimeout(this.linkT); this.linkT = setTimeout(() => this.relink(), Math.min(300, 15 * 2 ** (this.linkN - 1)) * 1000); } }
+      this.save({ list: api ? { host: f.host, user: f.user, pass: f.pass } : { m3u: f.m3u, epg: f.epg } });
+      this.guideU = api && !f.epg ? '' : (f.epg || r.epg).replace(/\s+/g, ''); this.guideN = 0; this.guide(this.guideU);
+    } catch (e) { if (!quiet) this.setState({ linkErr: 'Non riesco a collegarmi: ' + (e.name === 'AbortError' ? 'il server non risponde' : e.code === 404 ? 'il server dice che questo link non esiste (404). Controlla che sia copiato tutto, fino in fondo, e che sia ancora attivo' : e.code === 401 || e.code === 403 ? 'il server rifiuta l\'accesso (' + e.code + '). Il link potrebbe essere scaduto' : e.message) + '.' }); else { if (!this.linkN) this.say('La lista canali non risponde. Riprovo da solo.'); this.linkN = (this.linkN || 0) + 1; clearTimeout(this.linkT); this.linkT = setTimeout(() => this.relink(), Math.min(300, 15 * 2 ** (this.linkN - 1)) * 1000); } }
     this.busyLink = false; this.setState({ busy: '' });
   }
   // all'accensione internet puo' arrivare dopo: la lista si ricollega da sola, senza disturbare chi la sta scrivendo a mano
@@ -2648,14 +2652,21 @@ class App extends Component {
       }
       const [e, el, cov] = W[id], h = H[id] || (H[id] = { last: '', calm: 0, on: '' }), b = el.getBoundingClientRect(), rc = [b.left, b.top, b.width, b.height].map((x) => Math.round(x * d)).join(','); h.keep = !!e.keep;
       const off = s.carplay || s.miss || cov || (s.full && s.full !== e.tab) || s.swap || this.drag || this.p > 0.01 && this.p < 0.99 || this.q > 0.01;
-      if (off || rc !== h.last) { h.last = rc; h.calm = 0; if (h.on) { N.call('paneHide', id, true); h.on = ''; } continue; }
-      if (++h.calm < 4 || h.on === rc) continue; h.on = rc; const a = rc.split(',').map(Number); N.call('paneShow', id, e.url, a[0], a[1], a[2], a[3]);
+      if (w && e === w && !s.carplay && !s.miss && !cov && !(s.full && s.full !== e.tab)) { // spazio del video a schermo intero: tutta la radio se la sezione e' intera, altrimenti la sua meta'
+        const F = s.full === e.tab, L = s.tab !== e.tab, k = this.root.getBoundingClientRect(), z = k.width / 1280 * d, A = F ? '0,0,-1,-1' : [k.left * d + (L ? 0 : 656 * z), k.top * d, 624 * z, (DESH - 96) * z].map(Math.round).join();
+        if (h.area !== A) { h.area = A; N.call('paneArea', id, ...A.split(',').map(Number)); } if (id === 'yt' && h.wasF === false && F) N.call('paneFill', id); h.wasF = F;
+      }
+      const soft = off && !s.carplay && !s.miss && !cov && !(s.full && s.full !== e.tab); if (soft && h.on) { N.call('paneVeil', id); h.veil = true; h.on = ''; h.calm = 0; h.last = rc; continue; }
+      if (off || rc !== h.last) { h.last = rc; h.calm = 0; if (h.on || (off && !soft && h.veil)) { N.call(off ? 'paneHide' : 'paneVeil', id, ...(off ? [true] : [])); h.veil = !off; h.on = ''; } continue; }
+      if (++h.calm < 4 || h.on === rc) continue; h.on = rc; h.veil = false; const a = rc.split(',').map(Number); N.call('paneShow', id, e.url, a[0], a[1], a[2], a[3]);
     }
   }
   hooks() {
     return { meteo: () => this.tap('meteo'), key: () => (this.cfg.ttKey || '').trim(), favs: () => this.cfg.favs || {}, setFav: (k, p) => { this.save({ favs: { ...(this.cfg.favs || {}), [k]: p } }); this.say((k === 'casa' ? 'Casa salvata' : 'Lavoro salvato')); }, recents: () => this.cfg.places || [], recent: (p) => this.save({ places: [p, ...(this.cfg.places || []).filter((x) => Math.abs(x.lat - p.lat) > 1e-4 || Math.abs(x.lng - p.lng) > 1e-4)].slice(0, 8) }), voiced: (on) => { this.save({ voice: on }); this.setState({}); }, done: () => this.say('Sei arrivato'),
       speak: (t) => { N.call('speak', t); const a = document.getElementById('radio'); a.volume = 0.25; clearTimeout(this.dk); this.dk = setTimeout(() => { a.volume = 1; }, 1200 + t.length * 75); } };
   }
+  // uscendo dal video a tutta radio aperto col doppio tocco si torna a meta' schermo
+  unfill() { if (this.state.full && this.state.web && this.state.full === this.state.web.tab) this.morph({ full: null }); }
   openWeb(web) { this.radioOn = this.state.playing; this.morph({ web: { ...web, tab: web.id === 'tg24' ? 'tv' : 'video' }, playing: false }); }
   closeWeb() { if (this.state.web && this.state.web.id === 'emu') N.call('paneHide', 'emu', false); this.morph({ web: null, playing: !!this.radioOn }); }
   dial(name, via) {
