@@ -2076,7 +2076,7 @@ const Keys = (() => {
   };
 })();
 </script><script>// Dati veri al posto delle simulazioni: velocita', meteo, radio, TV, liste, app esterne
-const VERSION = '1.63';
+const VERSION = '1.64';
 let QUAL = 1; // definizione della grafica 3D, da 0,35 a 1
 let DESH = 720; // altezza del disegno, larghezza sempre 1280
 let FITK = 1; // punti veri dello schermo per ogni punto del disegno
@@ -2638,7 +2638,7 @@ class App extends Component {
     super.componentDidMount(); document.addEventListener('scroll', (e) => { const t = e.target === document ? document.scrollingElement : e.target; if (t && (t === document.scrollingElement || t === document.body || t === this.root)) { t.scrollTop = 0; t.scrollLeft = 0; } }, true); if (this.cfg.st) this.setState({ st: this.cfg.st }); this.weather(); setInterval(() => this.weather(), 900000); setInterval(() => NavMap.setStyle(this.mapLook()), 60000); setInterval(() => { this.info = N.json('info') || this.info; if (this.info.vol !== undefined && this.info.vol !== this.state.vol) this.setState({ vol: this.info.vol }); if (this.state.gps && Date.now() - this.state.gps.at > 15000 && !this.state.gps.lost) this.setState({ gps: { ...this.state.gps, kmh: 0, lost: true } }); }, 2000);
     new ResizeObserver(() => NavMap.resize()).observe(NavMap.el);
     addEventListener('error', (e) => this.oops(e.message)); addEventListener('unhandledrejection', (e) => this.oops(e.reason && e.reason.message)); setInterval(() => this.guard(), 1000); this.mtWatch();
-    if (this.cfg.list) this.connect(true); N.call('ready');
+    if (this.cfg.list) this.connect(true); setInterval(() => { if (this.guideU) { this.guideN = 0; this.guide(this.guideU); } }, 108e5); /* la guida copre 8 ore: si rinnova ogni 3 */ N.call('ready');
     document.getElementById('ui').addEventListener('scroll', (e) => { const t = e.target; if (this.state.app === 5 && t.scrollTop + t.clientHeight > t.scrollHeight - 400) { this.lim += 60; this.setState({}); } }, true);
   }
   // tasto Indietro di Android
