@@ -174,37 +174,37 @@ html.lt,html.lt body{background:#E9EEF4}html.lt a{color:#17212C}html.lt img[alt=
 #ringSim .e{font-size:16px;line-height:1.3}#ringSim .e h4{margin:0 0 6px;font-size:17px;font-weight:600}#ringSim .e div{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--s)}#ringSim .e small{margin-left:auto;font-size:15px;color:var(--g)}`;
   // schermate vere scelte da chi prova: restano solo in questo browser, non vengono inviate a nessuno
   const shots = {}; try { Object.assign(shots, JSON.parse(localStorage.getItem('ringFoto') || '{}')); } catch (e) { /* niente memoria */ }
+  delete shots.F; delete shots.Fc;
   const keepShots = () => { try { localStorage.setItem('ringFoto', JSON.stringify(shots)); } catch (e) { say('Foto troppo grande per ricordarla: resta finché non chiudi'); } };
   function pickShot(mode) {
     const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.style.display = 'none'; document.body.append(f);
     f.onchange = () => { const x = f.files[0]; f.remove(); if (!x) return; const u = URL.createObjectURL(x), i = new Image(); i.onerror = () => { URL.revokeObjectURL(u); say('Questa immagine non si apre'); };
-      i.onload = () => { const w = i.width, tall = i.height / w > 1.9, a = tall ? Math.round(w * .125) : 0, h = i.height - a - (tall ? Math.round(w * .06) : 0), z = Math.min(1, (mode === 'F' ? 1900 : 1250) / w, 4000 / h), c = document.createElement('canvas'), q = c.getContext('2d'); /* dagli screenshot di iPhone si toglie la riga con ora e batteria */ c.width = Math.round(w * z); c.height = Math.round(h * z); q.drawImage(i, 0, a, w, h, 0, 0, c.width, c.height); const p = q.getImageData(2, c.height - 3, 1, 1).data; shots[mode] = c.toDataURL('image/jpeg', .85); shots[mode + 'c'] = `rgb(${p[0]},${p[1]},${p[2]})`; URL.revokeObjectURL(u); keepShots(); RG.key = '.'; }; i.src = u; };
+      i.onload = () => { const w = i.width, tall = i.height / w > 1.9, a = tall ? Math.round(w * .125) : 0, h = i.height - a - (tall ? Math.round(w * .06) : 0), z = Math.min(1, 1250 / w, 4000 / h), c = document.createElement('canvas'), q = c.getContext('2d'); /* dagli screenshot di iPhone si toglie la riga con ora e batteria */ c.width = Math.round(w * z); c.height = Math.round(h * z); q.drawImage(i, 0, a, w, h, 0, 0, c.width, c.height); const p = q.getImageData(2, c.height - 3, 1, 1).data; shots[mode] = c.toDataURL('image/jpeg', .85); shots[mode + 'c'] = `rgb(${p[0]},${p[1]},${p[2]})`; URL.revokeObjectURL(u); keepShots(); RG.key = '.'; }; i.src = u; };
     f.click();
   }
-  const shotPanel = () => `<div class="pb" role="dialog" aria-label="Le tue schermate di Ring"><h4>Le tue schermate di Ring</h4>${[['S', 'Metà', 'Screenshot dal telefono'], ['F', 'Tutto schermo', 'Screenshot in orizzontale']].map(([k, t, d]) => `<div class="pr"><div class="pt" style="${shots[k] ? `background-image:url(${shots[k]})` : ''}"></div><p><b>${t}</b><small>${shots[k] ? 'Caricata' : d}</small></p><button class="pc" data-k="foto:${k}">${shots[k] ? 'Cambia' : 'Carica'}</button>${shots[k] ? `<button data-k="via:${k}">Togli</button>` : ''}</div>`).join('')}<small style="font-size:15px;color:#A9B1BA">Restano solo in questo browser</small><button class="pe" data-k="pan:0">Fatto</button></div>`;
+  const shotPanel = () => `<div class="pb" role="dialog" aria-label="La tua schermata di Ring"><h4>La tua schermata di Ring</h4>${[['S', 'Screenshot', 'Si adatta alla larghezza']].map(([k, t, d]) => `<div class="pr"><div class="pt" style="${shots[k] ? `background-image:url(${shots[k]})` : ''}"></div><p><b>${t}</b><small>${shots[k] ? 'Caricata' : d}</small></p><button class="pc" data-k="foto:${k}">${shots[k] ? 'Cambia' : 'Carica'}</button>${shots[k] ? `<button data-k="via:${k}">Togli</button>` : ''}</div>`).join('')}<small style="font-size:15px;color:#A9B1BA">Resta solo in questo browser</small><button class="pe" data-k="pan:0">Fatto</button></div>`;
   // stessi elementi in ogni disposizione: cambiando misura scivolano al nuovo posto
   function ringLay(V) {
     const n = RG.cam, rest = [0, 1, 2, 3].filter((i) => i !== n), P = {}, row = (x, y, w, h, g) => rest.forEach((i, q) => { P['c' + i] = [x + q * (w + g), y, w, h]; });
     const two = (x, y, w, h, g) => [0, 1, 2, 3].forEach((i) => { P['c' + i] = [x + (i % 2) * (w + g), y + (i > 1 ? h + g : 0), w, h]; });
-    if (V === 'F') { P.h = [20, 14, 290, 48]; P.m = [20, 74, 290, 168]; P.e = [20, 262, 290, 200]; if (n < 0) two(330, 16, 458, 218, 14); else { P['c' + n] = [330, 16, 690, 450]; rest.forEach((i, q) => { P['c' + i] = [1034, 16 + q * 154, 226, 142]; }); } }
-    else { const L = V === 'L', x = L ? 20 : 688, y = L ? 62 : 10; P.h = [x, y, 574, 46]; P.m = [x, y + 52, 574, 50]; P.e = L || n >= 0 ? [x, 486, 574, 130, 0] : [x, 486, 574, 130]; const t = y + 112, h = L ? 142 : 172; if (n < 0) two(x, t, 281, h, 12); else { const b = L ? 196 : 330; P['c' + n] = [x, t, 574, b]; row(x, t + b + 10, 184, L ? 92 : 112, 11); } }
+    { const L = V === 'L', x = L ? 20 : 688, y = L ? 62 : 10; P.h = [x, y, 574, 46]; P.m = [x, y + 52, 574, 50]; P.e = L || n >= 0 ? [x, 486, 574, 130, 0] : [x, 486, 574, 130]; const t = y + 112, h = L ? 142 : 172; if (n < 0) two(x, t, 281, h, 12); else { const b = L ? 196 : 330; P['c' + n] = [x, t, 574, b]; row(x, t + b + 10, 184, L ? 92 : 112, 11); } }
     return P;
   }
   function ringDraw() {
-    const a = A(), b = RG.el; if (!b || !a) return; const s = a.state, V = s.full === 'casa' ? 'F' : s.dock === 'casa' ? 'L' : 'R', cs = a.cs && a.cs.casa;
+    const a = A(), b = RG.el; if (!b || !a) return; const s = a.state, V = s.dock === 'casa' ? 'L' : 'R', cs = a.cs && a.cs.casa;
     if (cs) { const m = cs.m, K = [[0, 0], [.18, .07], [.36, .28], [.5, .5], [.64, .72], [.82, .93], [1, 1]], r = (p, z, dir, inn) => 'linear-gradient(' + dir + ',' + K.map(([t, o]) => `rgba(0,0,0,${inn ? o : 1 - o}) ${(p + (z - p) * t).toFixed(1)}px`).join(',') + ')', M = [r(m[0], m[1], '90deg', 1), r(m[2], m[3], '90deg', 0), r(m[4], m[5], '180deg', 0)].join(','), c = `inset(${Math.max(0, cs.top).toFixed(1)}px 0 0 0)`, k = M + c; if (k !== b.mk) { b.mk = k; b.style.webkitMaskImage = M; b.style.maskImage = M; b.style.clipPath = c; } }
-    const key = [V, RG.cam, RG.mode, RG.pan].join(), my = V === 'F' ? 'F' : 'S', real = !!shots[my]; if (key === RG.key) return; if (RG.key) b.classList.add('go'); RG.key = key; const P = ringLay(V), x0 = V === 'R' ? 644 : 0, y0 = V === 'L' ? 60 : 0, w0 = V === 'F' ? 1280 : 636;
-    b.style.background = real ? shots[my + 'c'] || '#121518' : ''; for (const k of ['S', 'F']) { const e = b.querySelector('.ph' + k), on = real && k === my; if (on || !e.style.width) Object.assign(e.style, { left: x0 + 'px', top: y0 + 'px', width: w0 + 'px', height: 624 - y0 + 'px' }); e.style.opacity = on ? 1 : 0; e.style.pointerEvents = on ? 'auto' : 'none'; if (shots[k] !== e.src0) { e.src0 = shots[k]; e.innerHTML = shots[k] ? `<img alt="La tua schermata di Ring" src="${shots[k]}"><div style="height:${k === 'F' ? 150 : 40}px"></div>` : ''; } e.lastChild && (e.lastChild.style.height = V === 'R' ? '0' : '150px'); }
+    const key = [V, RG.cam, RG.mode, RG.pan].join(), my = 'S', real = !!shots[my]; if (key === RG.key) return; if (RG.key) b.classList.add('go'); RG.key = key; const P = ringLay(V), x0 = V === 'R' ? 644 : 0, y0 = V === 'L' ? 60 : 0, w0 = 636;
+    b.style.background = real ? shots[my + 'c'] || '#121518' : ''; for (const k of ['S']) { const e = b.querySelector('.ph' + k), on = real && k === my; if (on || !e.style.width) Object.assign(e.style, { left: x0 + 'px', top: y0 + 'px', width: w0 + 'px', height: 624 - y0 + 'px' }); e.style.opacity = on ? 1 : 0; e.style.pointerEvents = on ? 'auto' : 'none'; if (shots[k] !== e.src0) { e.src0 = shots[k]; e.innerHTML = shots[k] ? `<img alt="La tua schermata di Ring" src="${shots[k]}"><div style="height:${40}px"></div>` : ''; } e.lastChild && (e.lastChild.style.height = V === 'R' ? '0' : '150px'); }
     { const e = b.querySelector('.fb'); Object.assign(e.style, { left: (V === 'L' ? 500 : 1152) + 'px', top: (V === 'R' ? 572 : 420) + 'px', display: real ? 'block' : 'none' }); const f = b.querySelector('.pf'); Object.assign(f.style, { left: x0 + 'px', top: y0 + 'px', width: w0 + 'px', height: 624 - y0 - (V === 'R' ? 0 : 100) + 'px', display: RG.pan ? 'flex' : 'none' }); f.innerHTML = RG.pan ? shotPanel() : ''; }
     for (const e of b.querySelectorAll('[data-p]')) { const q = P[e.dataset.p]; Object.assign(e.style, { left: q[0] + 'px', top: q[1] + 'px', width: q[2] + 'px', height: q[3] + 'px', opacity: real || q[4] === 0 ? 0 : 1, pointerEvents: real || q[4] === 0 ? 'none' : 'auto' }); }
-    b.querySelectorAll('.m button').forEach((e, i) => { const w = P.m[2] - 8, h = P.m[3] - 8, F = V === 'F'; Object.assign(e.style, F ? { left: '4px', top: 4 + i * h / 3 + 'px', width: w + 'px', height: h / 3 + 'px' } : { left: 4 + i * w / 3 + 'px', top: '4px', width: w / 3 + 'px', height: h + 'px' }); e.className = i === RG.mode ? 'on' : ''; });
+    b.querySelectorAll('.m button').forEach((e, i) => { const w = P.m[2] - 8, h = P.m[3] - 8; Object.assign(e.style, { left: 4 + i * w / 3 + 'px', top: '4px', width: w / 3 + 'px', height: h + 'px' }); e.className = i === RG.mode ? 'on' : ''; });
   }
   function ringShow() {
     if (RG.el) return; if (!document.getElementById('ringCss')) { const t = document.createElement('style'); t.id = 'ringCss'; t.textContent = rcss; document.head.append(t); }
     const b = RG.el = document.createElement('div'); b.id = 'ringSim'; RG.key = ''; RG.cam = -1; RG.pan = 0;
-    b.innerHTML = `<div class="h" data-p="h">Casa<button data-k="pan:1">Metti le tue foto</button></div><div class="m" data-p="m">${['Disattivato', 'A casa', 'Fuori casa'].map((t, i) => `<button data-i="${i}">${t}</button>`).join('')}</div>` + CAM.map(([n, d], i) => `<button class="c" data-p="c${i}" data-c="${i}" aria-label="Telecamera ${n}"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${d}</svg><b>Live</b><span>${n}</span></button>`).join('')
+    b.innerHTML = `<div class="h" data-p="h">Casa<button data-k="pan:1">Metti la tua foto</button></div><div class="m" data-p="m">${['Disattivato', 'A casa', 'Fuori casa'].map((t, i) => `<button data-i="${i}">${t}</button>`).join('')}</div>` + CAM.map(([n, d], i) => `<button class="c" data-p="c${i}" data-c="${i}" aria-label="Telecamera ${n}"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${d}</svg><b>Live</b><span>${n}</span></button>`).join('')
       + `<div class="e" data-p="e"><h4>Cronologia</h4>${[['Movimento, Ingresso', '10:42'], ['Persona, Giardino', '09:15'], ['Movimento, Garage', '08:03']].map(([t, o]) => `<div>${t}<small>${o}</small></div>`).join('')}</div>`;
-    b.insertAdjacentHTML('beforeend', '<div class="ph phS"></div><div class="ph phF"></div><button class="fb" data-k="pan:1">Le tue foto</button><div class="pf"></div>');
+    b.insertAdjacentHTML('beforeend', '<div class="ph phS"></div><button class="fb" data-k="pan:1">La tua foto</button><div class="pf"></div>');
     b.onclick = (e) => { const y = e.target.closest('[data-k]'); if (y) { const [q, v] = y.dataset.k.split(':'); if (q === 'pan') RG.pan = v === '1' ? 1 : 0; else if (q === 'foto') pickShot(v); else { delete shots[v]; delete shots[v + 'c']; keepShots(); RG.key = '.'; } return; } const x = e.target.closest('[data-i],[data-c]'); if (!x) return; if (x.dataset.i) RG.mode = +x.dataset.i; else RG.cam = RG.cam === +x.dataset.c ? -1 : +x.dataset.c; };
     A().root.append(b); ringDraw(); b.animate([{ opacity: 0 }, { opacity: 1 }], 260); const loop = () => { if (RG.el !== b) return; ringDraw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
@@ -2064,7 +2064,7 @@ const Keys = (() => {
   };
 })();
 </script><script>// Dati veri al posto delle simulazioni: velocita', meteo, radio, TV, liste, app esterne
-const VERSION = '1.59';
+const VERSION = '1.60';
 let QUAL = 1; // definizione della grafica 3D, da 0,35 a 1
 let DESH = 720; // altezza del disegno, larghezza sempre 1280
 let FITK = 1; // punti veri dello schermo per ogni punto del disegno
@@ -2527,10 +2527,10 @@ class App extends Component {
     let o = ''; for (const [e, r] of [[this.noRad() ? null : this.root.querySelector('.radioic'), 14], [this.elPill, 28], [this.elEmx, 24]]) { if (!e || !e.isConnected) continue; const b = e.getBoundingClientRect(); if (b.width > 4) o += ',' + [(b.left - k.left) * d, (b.top - k.top) * d, b.width * d, b.height * d, r * z].map(Math.round).join(); } return o;
   }
   // ---------- Casa: routine Alexa e app Ring ----------
-  // la routine parte SOLO da qui, e qui si arriva solo toccando l'icona. Il doppio tocco cambia la grandezza e non la ripete
+  // la routine parte SOLO da qui, e qui si arriva solo toccando l'icona. Casa sta sempre a meta' schermo: il doppio tocco vale come uno
   casaTap() {
-    const was = this.sees('casa'), T = performance.now(), dbl = this.lastId === 'casa' && T - this.lastT < 380; clearTimeout(this.casaT); if (!dbl) this.casaAsk = true; this.tap('casa');
-    if (dbl) { if (was && this.casaIn && !this.casaNew) this.casaAsk = false; return; } this.casaNew = !was; if (this.casaIn && was) this.casaT = setTimeout(() => this.casaGo(), 400);
+    const was = this.sees('casa'), T = performance.now(), dbl = this.casaAt && T - this.casaAt < 380; this.casaAt = T; if (dbl) return;
+    this.casaAsk = true; this.lastId = null; this.tap('casa'); this.lastId = null; if (this.casaIn && was) this.casaGo();
   }
   // routine e Ring insieme, solo se c'e' stato il tocco sull'icona e il PIN e' giusto
   casaGo() { const t = performance.now(), ask = this.casaAsk; this.casaAsk = false; if (ask && !(this.vmAt && t - this.vmAt < 3000)) { this.vmAt = t; N.call('vmTrigger'); } this.ringGo(); }
@@ -2549,7 +2549,7 @@ class App extends Component {
   }
   casaOk() { this.casaIn = true; this.pinS = null; this.casaGo(); this.setState({}); }
   // appena Casa non si vede piu', o la radio si spegne, si richiude
-  casaLock() { clearTimeout(this.casaT); if (this.casaIn) N.call('pinLock'); this.casaIn = this.casaAsk = this.ringOn = false; this.pinS = null; this.pin = this.pin0 = this.pin1 = this.pinMsg = ''; this.setState({}); }
+  casaLock() { if (this.casaIn) N.call('pinLock'); this.casaIn = this.casaAsk = this.ringOn = false; this.pinS = null; this.pin = this.pin0 = this.pin1 = this.pinMsg = ''; this.setState({}); }
   pinChange() { if (this.sees('casa')) this.casaLock(); this.show('casa'); this.pinS = (N.json('pinInfo') || {}).set ? 'old' : 'new'; this.setState({}); }
   vm(code) { this.say(VM[code] || VM.net); }
   ringGo() { this.ringOn = true; this.ringN = (this.ringN || 0) + 1; }
