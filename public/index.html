@@ -2020,7 +2020,7 @@ const NavMap = (() => {
   let st = 0, sn = 0; const rows = (L, t) => { const b = $('.m-res'); b.innerHTML = (t ? `<p>${esc(t)}</p>` : '') + L.map((p, i) => `<button data-i="${i}"><b>${esc(p.name)}</b><span>${esc(p.sub)}</span></button>`).join(''); b.querySelectorAll('button').forEach((x) => { x.onclick = () => { const p = L[+x.dataset.i]; if (setting) { H.setFav(setting, { ...p, at: p.name, sub: [p.name, p.sub].filter(Boolean).join(', ') }); setting = ''; inp.blur(); show($('.m-sheet'), false); favs(); } else choose(p); }; }); };
   async function find(q) {
     const my = ++sn; try {
-      const u = 'https://photon.komoot.io/api/?limit=8&q=' + encodeURIComponent(q) + (me ? `&lat=${me.lat.toFixed(3)}&lon=${me.lng.toFixed(3)}` : ''), j = await get(u);
+      const u = 'https://photon.komoot.io/api/?limit=8&lang=default&q=' + encodeURIComponent(q) + (me ? `&lat=${me.lat.toFixed(3)}&lon=${me.lng.toFixed(3)}` : ''), j = await get(u);
       const L = (j.features || []).map((f) => { const p = f.properties, road = p.street ? p.street + (p.housenumber ? ' ' + p.housenumber : '') : ''; return { name: p.name || road || p.city || q, sub: [p.name ? road : '', p.city !== p.name && p.city, p.county && !p.city && p.county, p.state, p.country].filter(Boolean).slice(0, 3).join(', '), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] }; });
       if (my === sn) rows(L, L.length ? '' : 'Nessun risultato.');
     } catch (e) { if (my === sn) rows([], 'La ricerca non risponde. Riprova tra poco.'); }
@@ -2100,7 +2100,7 @@ const Keys = (() => {
   };
 })();
 </script><script>// Dati veri al posto delle simulazioni: velocita', meteo, radio, TV, liste, app esterne
-const VERSION = '1.69';
+const VERSION = '1.70';
 const STEPS = WEAK ? [0.7, 0.56, 0.44, 0.34] : [1, 0.62, 0.45]; // gradini di definizione della grafica 3D
 let QUAL = STEPS[WEAK ? 1 : 0];
 let DESH = 720; // altezza del disegno, larghezza sempre 1280
@@ -2701,7 +2701,7 @@ class App extends Component {
     }
   }
   hooks() {
-    return { meteo: () => this.tap('meteo'), key: () => (this.cfg.ttKey || '').trim(), favs: () => this.cfg.favs || {}, setFav: (k, p) => { this.save({ favs: { ...(this.cfg.favs || {}), [k]: p } }); this.say((k === 'casa' ? 'Casa salvata' : 'Lavoro salvato')); }, recents: () => this.cfg.places || [], recent: (p) => this.save({ places: [p, ...(this.cfg.places || []).filter((x) => Math.abs(x.lat - p.lat) > 1e-4 || Math.abs(x.lng - p.lng) > 1e-4)].slice(0, 8) }), voiced: (on) => { this.save({ voice: on }); this.setState({}); }, done: () => this.say('Sei arrivato'),
+    return { meteo: () => this.tap('meteo'), key: () => (this.cfg.ttKey || '').trim(), favs: () => this.cfg.favs || {}, setFav: (k, p) => { this.save({ favs: { ...(this.cfg.favs || {}), [k]: p } }); this.say((k === 'casa' ? 'Casa salvata' : 'Lavoro salvato')); }, recents: () => (this.cfg.places || []).filter((x) => !/\b(Italien|Kampanien|Neapel)\b/.test(JSON.stringify(x))), /* senza quelli salvati in tedesco */ recent: (p) => this.save({ places: [p, ...(this.cfg.places || []).filter((x) => Math.abs(x.lat - p.lat) > 1e-4 || Math.abs(x.lng - p.lng) > 1e-4)].slice(0, 8) }), voiced: (on) => { this.save({ voice: on }); this.setState({}); }, done: () => this.say('Sei arrivato'),
       speak: (t) => { N.call('speak', t); const a = document.getElementById('radio'); a.volume = 0.25; clearTimeout(this.dk); this.dk = setTimeout(() => { a.volume = 1; }, 1200 + t.length * 75); } };
   }
   // uscendo dal video a tutta radio aperto col doppio tocco si torna a meta' schermo
