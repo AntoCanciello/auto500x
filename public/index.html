@@ -881,6 +881,10 @@ function mixWeather(L, w) {
 }
 /* Vista di guida 3D (WebGL): strada, traffico e città simulati */
 const VMAX = 13.4, PERIOD = 120, CAM = { h: 6.75, back: 10.95, a: 0.42, f: 560, cy: 340 };
+// sulla radio la scheda grafica e' piccola: modelli leggeri, 30 immagini al secondo, nuvole precalcolate (#radio lo prova sul PC)
+const WEAK = !!window.Bridge || location.hash === '#radio';
+// disturbo casuale gia' pronto in un'immagine: una lettura al posto di quattro calcoli per ogni punto
+function noiseTex(g, unit) { const N = 256, d = new Uint8Array(N * N); let s = 12345; for (let i = 0; i < d.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = (s >> 16) & 255; } const t = g.createTexture(); g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texImage2D(g.TEXTURE_2D, 0, g.LUMINANCE, N, N, 0, g.LUMINANCE, g.UNSIGNED_BYTE, d); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.REPEAT); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.REPEAT); return t; }
 const HEAD = `precision highp float;
 uniform vec4 uCam; uniform vec2 uRes; uniform vec3 uPos; uniform float uFlip; uniform float uS; uniform float uT; uniform float uRain; uniform vec3 uTint; uniform float uGo; uniform vec2 uOff;
 uniform float uX; uniform float uK; uniform float uY; uniform vec4 uP; uniform vec3 uFog, uTop, uSunC, uAmb, uSun; uniform vec4 uW; uniform float uNight, uFlash;
@@ -888,7 +892,12 @@ uniform float uX; uniform float uK; uniform float uY; uniform vec4 uP; uniform v
 #define DAY (1.-uNight)
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float fbm(vec2 p);
+#ifdef FRAG
+uniform sampler2D uNz;
+float noise(vec2 p){vec2 i=mod(floor(p),256.),f=fract(p);f=f*f*(3.-2.*f);return texture2D(uNz,(i+f+.5)/256.).r;}
+#else
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+#endif
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*noise(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
 float haze(float d){float w=uW.w,c=(1.-w)*(1.-w);return exp(-pow(max(d-3.-112.*c,0.)*(.013+w*.034),1.35-w*.35));}
 `;
@@ -1015,16 +1024,16 @@ function gridMesh(P, nu, nv, Q, out) {
     V[i].push([...p, n[0] / l, n[1] / l, n[2] / l, ...Q(i, j)]); } }
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) out.push(...V[i][j], ...V[i + 1][j], ...V[i + 1][j + 1], ...V[i][j], ...V[i + 1][j + 1], ...V[i][j + 1]);
 }
-function sedan(tall) {
+function sedan(tall, far) {
   const out = [], e = tall ? 0.17 : 0;
   const top = curve([[-2.3, 0.9], [-2.2, 1.0 + e * 0.6], [-1.85, 1.07 + e], [-1.4, 1.22 + e], [-0.85, 1.39 + e], [-0.3, 1.455 + e], [0.2, 1.43 + e], [0.7, 1.27 + e], [1.2, 1.03 + e * 0.6], [1.6, 0.94 + e * 0.5], [2.05, 0.83 + e * 0.4], [2.3, 0.68]]);
   const belt = curve([[-2.3, 0.86], [-1.8, 0.95 + e * 0.5], [-0.5, 0.92 + e * 0.5], [1, 0.87 + e * 0.5], [1.8, 0.78], [2.3, 0.62]]);
   const wid = curve([[-2.3, 0.76], [-2.12, 0.86], [-1.7, 0.915], [-0.5, 0.925], [1, 0.925], [1.7, 0.905], [2.1, 0.83], [2.3, 0.7]]);
   const rf = curve([[-2.3, 0.7], [-1.9, 0.76], [-1.5, 0.7], [-0.8, 0.6], [0.2, 0.6], [0.8, 0.68], [1.25, 0.76], [2, 0.72], [2.3, 0.6]]);
-  const nu = 84, half = 26, P = [], T = [];
+  const nu = far ? 20 : WEAK ? 38 : 84, half = far ? 6 : WEAK ? 11 : 26, cn = far ? 2 : WEAK ? 4 : 7, P = [], T = [];
   for (let i = 0; i <= nu; i++) {
-    const cap = i < 7 ? (i / 7) : i > nu - 7 ? (nu - i) / 7 : 1;
-    const z = i < 7 ? -2.3 + 0.03 * Math.pow(cap, 3) : i > nu - 7 ? 2.3 - 0.03 * Math.pow(cap, 3) : -2.27 + 4.54 * (i - 7) / (nu - 14);
+    const cap = i < cn ? (i / cn) : i > nu - cn ? (nu - i) / cn : 1;
+    const z = i < cn ? -2.3 + 0.03 * Math.pow(cap, 3) : i > nu - cn ? 2.3 - 0.03 * Math.pow(cap, 3) : -2.27 + 4.54 * (i - cn) / (nu - 2 * cn);
     const W = wid(z), Tz = top(z), B = Math.min(belt(z), Tz - 0.035), R = Math.min(rf(z), W * 0.93), yb = 0.2;
     const s = [[0, yb], [W * 0.8, yb], [W * 0.955, yb + 0.1], [W * 0.985, 0.42], [W, 0.62], [W * 0.965, B], [R + (W * 0.95 - R) * 0.42, B + (Tz - B) * 0.55], [R, B + (Tz - B) * 0.87], [R * 0.72, Tz - (Tz - B) * 0.03], [0, Tz]];
     const row = [], tr = [];
@@ -1038,18 +1047,19 @@ function sedan(tall) {
     P.push([...row.map((p) => [-p[0], p[1], p[2]]), ...row.slice(0, -1).reverse()]); T.push([...tr, ...tr.slice(0, -1).reverse()]);
   }
   gridMesh(P, nu, half * 2, (i, j) => [T[i][j], 0], out);
-  for (const x of [-1, 1]) { for (const z of [-1.36, 1.4]) wheel(out, x * 0.82, 0.33, z, 0.325, 0.2); rbox(out, x * 0.99, 0.98 + e * 0.5, 0.78, 0.1, 0.065, 0.06, 0.05, 2.9); }
+  for (const x of [-1, 1]) { for (const z of [-1.36, 1.4]) wheel(out, x * 0.82, 0.33, z, 0.325, 0.2, 1, far); if (!far) rbox(out, x * 0.99, 0.98 + e * 0.5, 0.78, 0.1, 0.065, 0.06, 0.05, 2.9); }
   return out;
 }
-function wheel(out, x, y, z, r, w, kind = 1) {
+function wheel(out, x, y, z, r, w, kind = 1, far) {
+  const wn = far ? 6 : WEAK ? 12 : 28;
   const P = [], prof = [[-w / 2, 0], [-w / 2, r * 0.7], [-w / 2, r * 0.95], [-w / 2 + 0.03, r], [w / 2 - 0.03, r], [w / 2, r * 0.95], [w / 2, r * 0.7], [w / 2, 0]];
-  for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2; P.push(prof.map(([u, q]) => [x + u, y + q * Math.sin(a), z + q * Math.cos(a)])); }
-  gridMesh(P, 28, 7, () => [0, kind], out);
+  for (let i = 0; i <= wn; i++) { const a = i / wn * Math.PI * 2; P.push(prof.map(([u, q]) => [x + u, y + q * Math.sin(a), z + q * Math.cos(a)])); }
+  gridMesh(P, wn, 7, () => [0, kind], out);
 }
 function rbox(out, x, y, z, hx, hy, hz, r, kind) {
   const h = [hx, hy, hz], c = [x, y, z];
   for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) {
-    const u = (ax + 1) % 3, v = (ax + 2) % 3, m = 8, st = (q, H) => { const e = [-H, -H + r * 0.3, -H + r, -H * 0.3, 0, H * 0.3, H - r, H - r * 0.3, H]; return e[q]; }, G = [];
+    const u = (ax + 1) % 3, v = (ax + 2) % 3, m = WEAK ? 3 : 8, st = (q, H) => { if (WEAK) q = [0, 2, 6, 8][q]; const e = [-H, -H + r * 0.3, -H + r, -H * 0.3, 0, H * 0.3, H - r, H - r * 0.3, H]; return e[q]; }, G = [];
     for (let i = 0; i <= m; i++) { G.push([]); for (let j = 0; j <= m; j++) {
       const p = [0, 0, 0]; p[ax] = sg * h[ax]; p[u] = st(i, h[u]); p[v] = st(j, h[v]);
       const q = p.map((t, k) => Math.max(-h[k] + r, Math.min(h[k] - r, t))), n = p.map((t, k) => t - q[k]), l = Math.hypot(...n) || 1;
@@ -1065,11 +1075,12 @@ function wbox(o, x, y, z, w, h, d) {
 }
 // tubo che segue un percorso nel piano x-y, con raggio variabile
 function tube(o, pts, rad, kind, seg = 14) {
+  if (WEAK) seg = Math.max(5, Math.round(seg / 2.4));
   const R = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, r = rad[i];
     return Array.from({ length: seg + 1 }, (_, k) => { const t = k / seg * Math.PI * 2, c = Math.cos(t), z = Math.sin(t); return [p[0] + nx * c * r, p[1] + ny * c * r, (p[2] || 0) + z * r, nx * c, ny * c, z, 0, kind]; }); });
   for (let i = 0; i + 1 < R.length; i++) for (let k = 0; k < seg; k++) o.push(...R[i][k], ...R[i + 1][k], ...R[i + 1][k + 1], ...R[i][k], ...R[i + 1][k + 1], ...R[i][k + 1]);
 }
-const arc = (cx, cy, rx, ry, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+const arc = (cx, cy, rx, ry, a0, a1, n) => WEAK && n > 5 ? arc(cx, cy, rx, ry, a0, a1, 5) : Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
 function poleBase(o, x, r) {
   rbox(o, x, 0.05, 0, r * 2.3, 0.05, r * 2.3, 0.03, 5);
   tube(o, [[x, 0.08], [x, 0.16], [x, 1.0], [x, 1.08], [x, 1.14]], [r * 1.9, r * 1.7, r * 1.6, r * 1.45, r * 1.02], 5);
@@ -1082,16 +1093,16 @@ function street(o) {
   tube(o, [[-1.6, 8.41], [-1.95, 8.42]], [0.085, 0.085], 5);
   // testa a LED: guscio affusolato, alette e pannello luminoso
   rbox(o, -2.42, 8.45, 0, 0.62, 0.055, 0.19, 0.05, 5); rbox(o, -2.2, 8.52, 0, 0.3, 0.05, 0.13, 0.045, 5);
-  for (let i = 0; i < 5; i++) rbox(o, -2.36 + i * 0.08, 8.575, 0, 0.012, 0.03, 0.11, 0.01, 5);
+  if (!WEAK) for (let i = 0; i < 5; i++) rbox(o, -2.36 + i * 0.08, 8.575, 0, 0.012, 0.03, 0.11, 0.01, 5);
   rbox(o, -2.52, 8.39, 0, 0.44, 0.016, 0.14, 0.012, 6);
 }
 function lantern(o, x, y, k) {
   rbox(o, x, y, 0.03, 0.40 * k, 0.86 * k, 0.018, 0.016, 10); rbox(o, x, y, 0, 0.365 * k, 0.825 * k, 0.022, 0.018, 5);
   rbox(o, x, y, -0.1, 0.235 * k, 0.70 * k, 0.11, 0.06, 5);
   [0.44, 0, -0.44].forEach((d, i) => {
-    const cy = y + d * k, r = 0.158 * k, zf = -0.225, seg = 20, P = (a, q, z) => [x + Math.cos(a) * q, cy + Math.sin(a) * q, z];
+    const cy = y + d * k, r = 0.158 * k, zf = -0.225, seg = WEAK ? 10 : 20, P = (a, q, z) => [x + Math.cos(a) * q, cy + Math.sin(a) * q, z];
     for (let j = 0; j < seg; j++) { const a = j / seg * Math.PI * 2, b = (j + 1) / seg * Math.PI * 2; for (const v of [[...P(a, 0, zf - 0.03), 0, 0, -1], [...P(a, r, zf), Math.cos(a) * 0.5, Math.sin(a) * 0.5, -0.86], [...P(b, r, zf), Math.cos(b) * 0.5, Math.sin(b) * 0.5, -0.86]]) o.push(...v, 0, 7 + i); }
-    const vis = 14, a0 = -0.35, a1 = Math.PI + 0.35, rv = r * 1.2; // visiera sopra ogni luce
+    const vis = WEAK ? 6 : 14, a0 = -0.35, a1 = Math.PI + 0.35, rv = r * 1.2; // visiera sopra ogni luce
     for (let j = 0; j < vis; j++) { const a = a0 + (a1 - a0) * j / vis, b = a0 + (a1 - a0) * (j + 1) / vis, len = (t) => 0.10 + 0.20 * Math.max(0, Math.sin(t)); for (const sg of [1, -1]) { const q = rv + (sg > 0 ? 0.014 : 0), N = (t) => [Math.cos(t) * sg, Math.sin(t) * sg, 0], A = [...P(a, q, -0.2), ...N(a)], B = [...P(b, q, -0.2), ...N(b)], C = [...P(b, q, -0.2 - len(b)), ...N(b)], D = [...P(a, q, -0.2 - len(a)), ...N(a)]; for (const v of [A, B, C, A, C, D]) o.push(...v, 0, 5); } }
   });
 }
@@ -1119,7 +1130,7 @@ function moto(o) {
 const TREE = [[[0, 3.15, 0, 1.2], [0.52, 2.95, 0.25, 0.86], [-0.55, 3.0, -0.2, 0.88], [0.05, 3.8, 0, 0.82]], [[0, 3.1, 0, 1.22], [0.12, 3.62, 0.05, 0.86]]];
 const hasTree = (i, sd) => i % 4 !== 0 && Math.abs(Math.sin(i * 7.31 + sd * 2.17)) > 0.5; // il tratto dell'incrocio resta libero
 function ball(o, x, y, z, r, kind) {
-  const P = [], nu = 22, nv = 14; for (let i = 0; i <= nu; i++) { P.push([]); for (let j = 0; j <= nv; j++) { const a = i / nu * Math.PI * 2, b = j / nv * Math.PI, k = r * (1 + 0.02 * Math.sin(a * 3 + b * 4 + x * 5) * Math.sin(b) + 0.012 * Math.sin(a * 5 - b * 3) * Math.sin(b)); P[i].push([x + k * Math.sin(b) * Math.sin(a), y + k * 0.92 * Math.cos(b), z + k * Math.sin(b) * Math.cos(a)]); } }
+  const P = [], nu = WEAK ? 11 : 22, nv = WEAK ? 7 : 14; for (let i = 0; i <= nu; i++) { P.push([]); for (let j = 0; j <= nv; j++) { const a = i / nu * Math.PI * 2, b = j / nv * Math.PI, k = r * (1 + 0.02 * Math.sin(a * 3 + b * 4 + x * 5) * Math.sin(b) + 0.012 * Math.sin(a * 5 - b * 3) * Math.sin(b)); P[i].push([x + k * Math.sin(b) * Math.sin(a), y + k * 0.92 * Math.cos(b), z + k * Math.sin(b) * Math.cos(a)]); } }
   gridMesh(P, nu, nv, () => [0, kind], o);
 }
 function tree(o, t) { tube(o, [[0, 0], [0, 0.05], [0, 0.6], [0, 0.61], [0, 0.76], [0, 0.78]], [0.36, 0.38, 0.5, 0.56, 0.57, 0.5], 20, 24); tube(o, [[0, 0.76], [0, 0.785]], [0.5, 0.01], 18, 24); tube(o, [[0, 0], [0.02, 1.2], [-0.03, 2.4], [0, 3.1]], [0.11, 0.085, 0.07, 0.04], 17); for (const [x, y, z, r] of TREE[t]) ball(o, x, y, z, r, 19); }
@@ -1170,12 +1181,12 @@ function stepSim(q, dt, go) {
   overtake(q, dt);
 }
 function makeRenderer(cv) {
-  const g = cv.getContext('webgl', { antialias: QUAL > 0.8, alpha: false }); if (!g) return null;
-  g.getExtension('OES_standard_derivatives');
+  const g = cv.getContext('webgl', { antialias: !WEAK, alpha: false, powerPreference: 'high-performance' }); if (!g) return null;
+  g.getExtension('OES_standard_derivatives'); noiseTex(g, 0);
   const prog = {};
   for (const [k, [vs, fs]] of Object.entries(SHADERS)) {
     const p = g.createProgram();
-    for (const [t, src] of [[g.VERTEX_SHADER, HEAD + PROJ + vs], [g.FRAGMENT_SHADER, '#extension GL_OES_standard_derivatives : enable\n' + HEAD + fs]]) { const s = g.createShader(t); g.shaderSource(s, src); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) console.warn(k, g.getShaderInfoLog(s)); g.attachShader(p, s); }
+    for (const [t, src] of [[g.VERTEX_SHADER, HEAD + PROJ + vs], [g.FRAGMENT_SHADER, '#extension GL_OES_standard_derivatives : enable\n#define FRAG\n' + HEAD + fs]]) { const s = g.createShader(t); g.shaderSource(s, src); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) console.warn(k, g.getShaderInfoLog(s)); g.attachShader(p, s); }
     ['p', 'n', 'q'].forEach((a, i) => g.bindAttribLocation(p, i, a)); g.linkProgram(p);
     const u = {}; for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) { const n = g.getActiveUniform(p, i).name; u[n] = g.getUniformLocation(p, n); }
     prog[k] = { p, u };
@@ -1187,14 +1198,15 @@ function makeRenderer(cv) {
     b0: built((o) => wbox(o, 0, 0, 0, 12, 20, 17.2)), b1: built((o) => { wbox(o, 0, 0, 0, 14, 12, 17.2); wbox(o, 1.5, 12, 1, 8.6, 8, 12.9); }), b2: built((o) => { wbox(o, 0, 0, 0, 13, 8, 17.2); wbox(o, 0, 8, 0, 10.75, 20, 12.9); }),
     hedge: built((o) => { rbox(o, 0, 0.09, 0, 0.8, 0.09, 6, 0.03, 5); rbox(o, 0, 0.42, 0, 0.62, 0.34, 5.85, 0.16, 4); }),
     moto: built(moto), tree0: built((o) => tree(o, 0)), tree1: built((o) => tree(o, 1)), lamp: built(street), sem: built((o) => { signal(o); }) };
+  if (WEAK) { M.car_ = sedan(false, 1); M.suv_ = sedan(true, 1); }
   for (const k in M) M[k] = { b: buf(M[k]), n: M[k].length / 8 };
   let W = 1, H = 1, q, rain = 0, cx = 320, E = null, fx = null, flash = 0;
   const use = (k) => { const { p, u } = prog[k]; g.useProgram(p); g.uniform4f(u.uCam, CAM.h, CAM.back, CAM.a, CAM.f); g.uniform2f(u.uRes, W, H); g.uniform2f(u.uOff, 2 * cx / W - 1, 1 - 2 * (CAM.cy + DESH - 720) / H); g.uniform1f(u.uS, q.s % 7200); g.uniform1f(u.uX, q.cam || 0); g.uniform1f(u.uY, q.yaw || 0); g.uniform4f(u.uP, q.pa || 0, q.pb || 0, q.pu || 0, q.me || 0); if (k === 'ground') g.uniform1f(u.uGo, q.pk || 0); g.uniform1f(u.uT, q.t); g.uniform1f(u.uRain, rain); g.uniform3fv(u.uFog, E.hor); g.uniform3fv(u.uTop, E.top); g.uniform3fv(u.uSunC, E.sun); g.uniform3fv(u.uAmb, E.amb); g.uniform3fv(u.uSun, E.dir); g.uniform1f(u.uNight, E.night); g.uniform4f(u.uW, fx[0], fx[1], fx[2], fx[3]); g.uniform1f(u.uFlash, flash); return u; };
   const flat = (b, n) => { g.bindBuffer(g.ARRAY_BUFFER, b); g.enableVertexAttribArray(0); g.disableVertexAttribArray(1); g.disableVertexAttribArray(2); g.vertexAttribPointer(0, n, g.FLOAT, false, 0, 0); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); };
   return (sim, opt) => {
     q = sim; fx = opt.fx; E = opt.light; rain = Math.min(1, fx[1] * 1.3); flash = opt.flash; W = cv.clientWidth; H = cv.clientHeight; if (!W) return; cx = opt.cx;
-    const R = cv.width / W;
-    g.viewport(0, 0, cv.width, cv.height); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, Math.ceil(cv.width * Math.min(1, opt.cut / W)), cv.height); g.clear(g.DEPTH_BUFFER_BIT); g.disable(g.BLEND); g.disable(g.DEPTH_TEST);
+    const vw = cv.vw || cv.width, vh = cv.vh || cv.height, R = vw / W;
+    g.viewport(0, 0, vw, vh); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, Math.ceil(vw * Math.min(1, opt.cut / W)), vh); g.clear(g.DEPTH_BUFFER_BIT); g.disable(g.BLEND); g.disable(g.DEPTH_TEST);
     use('sky'); flat(quad, 2); use('ground'); flat(gnd, 3);
     const X = []; for (let i = 0; i < 4; i++) { const c = i * PERIOD - (q.s % PERIOD); if (c > -28 && c < 260) X.push(c); }
     g.enable(g.BLEND); let u = use('spr');
@@ -1210,7 +1222,7 @@ function makeRenderer(cv) {
     g.disable(g.BLEND); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL);
     u = use('mesh');
     const light3 = q.v < 1 ? 0 : q.brake ? 1 : 2; // rosso, giallo in frenata, verde
-    const mesh = (k, x, y, z, tint, flip) => { const m = M[k]; g.uniform3f(u.uPos, x, y, z); g.uniform3fv(u.uTint, tint); g.uniform1f(u.uFlip, flip ? 1 : 0); g.uniform1f(u.uK, SIZE[k] || 1); g.uniform1f(u.uGo, k === 'van' ? 1 : k === 'sem' ? light3 : 0); g.bindBuffer(g.ARRAY_BUFFER, m.b); for (let i = 0; i < 3; i++) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, i === 2 ? 2 : 3, g.FLOAT, false, 32, i * 12); } g.drawArrays(g.TRIANGLES, 0, m.n); };
+    const mesh = (k, x, y, z, tint, flip) => { const m = (z > 26 && M[k + '_']) || M[k]; g.uniform3f(u.uPos, x, y, z); g.uniform3fv(u.uTint, tint); g.uniform1f(u.uFlip, flip ? 1 : 0); g.uniform1f(u.uK, SIZE[k] || 1); g.uniform1f(u.uGo, k === 'van' ? 1 : k === 'sem' ? light3 : 0); g.bindBuffer(g.ARRAY_BUFFER, m.b); for (let i = 0; i < 3; i++) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, i === 2 ? 2 : 3, g.FLOAT, false, 32, i * 12); } g.drawArrays(g.TRIANGLES, 0, m.n); };
     for (const c of q.cars) mesh(c.m, c.x, 0, c.z, c.c, !!c.o);
     const base = Math.floor(q.s / 20) - 1;
     for (let i = base; i < base + 13; i++) {
@@ -1236,26 +1248,37 @@ function makeRenderer(cv) {
 }
 /* Cielo del pannello Meteo */
 const SKYFS = `precision highp float; uniform vec2 r; uniform float t; uniform vec4 k; uniform vec3 top,hor,sun; uniform vec2 nf; uniform vec3 bo;
-float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);} uniform sampler2D uNz,uCl; uniform vec3 cd;
+float n(vec2 p){vec2 i=mod(floor(p),256.),f=fract(p);f=f*f*(3.-2.*f);return texture2D(uNz,(i+f+.5)/256.).r;}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
 #define hash h
 ` + BOLT + `void main(){vec2 u=gl_FragCoord.xy/r.y;float y=u.y,N=nf.x;vec2 s=vec2(r.x/r.y*.76,.74);
 vec3 c=mix(hor*.72,top*.85,smoothstep(.12,.95,y));float d=length(u-s);float vis=1.-smoothstep(.35,.95,k.x);
 c+=sun*(exp(-d*3.4)*.30+exp(-d*13.)*.55)*vis;c=mix(c,vec3(1.,.95,.86),(1.-smoothstep(.062,.068,d))*vis*smoothstep(.1,.6,sun.r)*(1.-N));
 float mo=(1.-smoothstep(.052,.056,d));c=mix(c,vec3(.86,.88,.92)*(.82+.22*n(u*26.)),mo*N*vis);c+=vec3(.30,.36,.48)*exp(-d*7.)*N*vis*.35;
-vec2 g=gl_FragCoord.xy/2.;c+=step(.9975,h(floor(g)))*(.4+.6*h(floor(g)*1.7+floor(t*.7)))*N*(1.-k.x)*smoothstep(.2,.5,y)*.7;
-vec2 q=vec2(u.x*1.5+t*.018,y*2.7);float w=fb(q+fb(q*1.4+t*.02)*.9);float cv=mix(.76,.34,k.x);float m=smoothstep(cv,cv+.26,w)*smoothstep(.08,.45,y);float li=smoothstep(cv,cv+.45,fb(q+vec2(.09,.12)+fb(q*1.4+t*.02)*.9));
+vec2 g=gl_FragCoord.xy/(r.y>330.?2.:1.);c+=step(r.y>330.?.9975:.9985,h(floor(g)))*(.4+.6*h(floor(g)*1.7+floor(t*.7)))*N*(1.-k.x)*smoothstep(.2,.5,y)*.7;
+float w=texture2D(uCl,vec2((u.x+cd.y)/cd.x,y)).r;float cv=mix(.76,.34,k.x);float m=smoothstep(cv,cv+.26,w)*smoothstep(.08,.45,y);float li=smoothstep(cv,cv+.45,texture2D(uCl,vec2((u.x+cd.y)/cd.x,y)).g);
 vec3 cl=mix(hor*.9+sun*.16+.08,top*.8+hor*.22,li)*(1.-k.y*.32);cl=mix(cl,vec3(.10,.115,.15)*(1.25-li*.5),N);c=mix(c,cl,m*.92);
 if(k.y>.01){float a=0.;for(int i=0;i<3;i++){float f=float(i)+1.;vec2 g=vec2(u.x*(22.+f*16.)+y*3.,y*(1.6+f*.5)+t*(3.4-f*.5));vec2 id=floor(g);vec2 e=fract(g);float o=step(.55,h(id+f));a+=o*smoothstep(.10,.0,abs(e.x-h(id*1.3)*.8-.1))*smoothstep(0.,.35,e.y)*smoothstep(.62,.35,e.y)/f;}c+=vec3(.55,.65,.78)*a*.42*k.y;}
 if(k.z>.01){float a=0.;for(int i=0;i<4;i++){float f=float(i)+1.;vec2 g=u*(4.+f*4.);g.y+=t*(.9+f*.12);g.x+=sin(t*.6+f*2.+g.y*.4)*.5;vec2 id=floor(g),e=fract(g)-.5;vec2 o=vec2(h(id+f),h(id*1.7+f))-.5;a+=(1.-smoothstep(.05,.14,length(e-o*.62)))*step(.4,h(id*2.3+f))/(.7+f*.3);}c=mix(c,vec3(.92,.95,1.),min(a,.85)*k.z);}
-float fo=k.w*(.55+.35*fb(vec2(u.x*1.2-t*.03,y*3.)));c=mix(c,mix(hor*.80,vec3(.13,.15,.19),N),fo);c+=nf.y*(vec3(.16,.18,.26)+c*1.2);if(bo.y>.01){float b=min(bolt(u,vec3(r.x/r.y*(.70+.17*bo.x),1.03,.30),bo.z)*bo.y,1.);c=mix(c,mix(vec3(.55,.62,1.),vec3(1.),smoothstep(.35,.9,b)),b);}
+float fo=k.w*(.55+.35*texture2D(uCl,vec2((u.x+cd.z)/cd.x,y)).b);c=mix(c,mix(hor*.80,vec3(.13,.15,.19),N),fo);c+=nf.y*(vec3(.16,.18,.26)+c*1.2);if(bo.y>.01){float b=min(bolt(u,vec3(r.x/r.y*(.70+.17*bo.x),1.03,.30),bo.z)*bo.y,1.);c=mix(c,mix(vec3(.55,.62,1.),vec3(1.),smoothstep(.35,.9,b)),b);}
 c*=mix(.55,.96,smoothstep(.0,.62,y));c+=(h(gl_FragCoord.xy)-.5)*.01;gl_FragColor=vec4(c,1.);}`;
+const CLOUDFS = `precision highp float; uniform sampler2D uNz; uniform vec2 r; uniform float t,A;
+float n(vec2 p){vec2 i=mod(floor(p),256.),f=fract(p);f=f*f*(3.-2.*f);return texture2D(uNz,(i+f+.5)/256.).r;}
+float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+void main(){vec2 v=gl_FragCoord.xy/r;float x=v.x*A,y=v.y;vec2 q=vec2(x*1.5+t*.018,y*2.7);float o=fb(q*1.4+t*.02)*.9;gl_FragColor=vec4(fb(q+o),fb(q+vec2(.09,.12)+o),fb(vec2(x*1.2-t*.03,y*3.)),1.);}`;
 function makeSky(cv) {
-  const g = cv.getContext('webgl', { alpha: false }); if (!g) return null;
-  const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'], [g.FRAGMENT_SHADER, SKYFS]]) { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) console.warn(g.getShaderInfoLog(o)); g.attachShader(p, o); }
-  g.linkProgram(p); g.useProgram(p); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); const l = g.getAttribLocation(p, 'p'); g.enableVertexAttribArray(l); g.vertexAttribPointer(l, 2, g.FLOAT, false, 0, 0);
-  const U = ['r', 't', 'k', 'top', 'hor', 'sun', 'nf', 'bo'].map((n) => g.getUniformLocation(p, n));
-  return (t, L, f, flash, bolt) => { const w = Math.min(cv.width, Math.round(cv.clientWidth * cv.q)), h = Math.min(cv.height, Math.round(cv.clientHeight * cv.q)); if (!w) return; cv.vw = w; cv.vh = h; g.viewport(0, 0, w, h); g.uniform2f(U[0], w, h); g.uniform1f(U[1], t); g.uniform4f(U[2], f[0], f[1], f[2], f[3]); g.uniform3fv(U[3], L.top); g.uniform3fv(U[4], L.hor); g.uniform3fv(U[5], L.sun); g.uniform2f(U[6], L.night, flash); g.uniform3fv(U[7], bolt); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); };
+  const g = cv.getContext('webgl', { alpha: false, antialias: false }); if (!g) return null; const CW = 256, CH = 128;
+  const link = (fs) => { const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'], [g.FRAGMENT_SHADER, fs]]) { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) console.warn(g.getShaderInfoLog(o)); g.attachShader(p, o); } g.bindAttribLocation(p, 0, 'p'); g.linkProgram(p); return p; };
+  const p = link(SKYFS), pc = link(CLOUDFS); noiseTex(g, 0); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+  const T = g.createTexture(); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, T); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, CW, CH, 0, g.RGBA, g.UNSIGNED_BYTE, null); for (const [a, b] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, a, b);
+  const F = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, F); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, T, 0); g.bindFramebuffer(g.FRAMEBUFFER, null);
+  const at = (q, L) => L.map((n) => g.getUniformLocation(q, n)), U = at(p, ['r', 't', 'k', 'top', 'hor', 'sun', 'nf', 'bo', 'uCl', 'cd', 'uNz']), C = at(pc, ['r', 't', 'A', 'uNz']); let t0 = -1e9, A0 = 0;
+  return (t, L, f, flash, bolt) => {
+    const w = Math.min(cv.width, Math.round(cv.clientWidth * cv.q)), h = Math.min(cv.height, Math.round(cv.clientHeight * cv.q)); if (!w || !h) return; cv.vw = w; cv.vh = h; const A = w / h * 1.03 + 0.02;
+    if (t < t0 || t - t0 > 0.35 || Math.abs(A - A0) > 0.004) { t0 = t; A0 = A; g.bindTexture(g.TEXTURE_2D, null); g.bindFramebuffer(g.FRAMEBUFFER, F); g.viewport(0, 0, CW, CH); g.useProgram(pc); g.uniform2f(C[0], CW, CH); g.uniform1f(C[1], t); g.uniform1f(C[2], A); g.uniform1i(C[3], 0); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, T); }
+    g.useProgram(p); g.viewport(0, 0, w, h); g.uniform2f(U[0], w, h); g.uniform1f(U[1], t); g.uniform4f(U[2], f[0], f[1], f[2], f[3]); g.uniform3fv(U[3], L.top); g.uniform3fv(U[4], L.hor); g.uniform3fv(U[5], L.sun); g.uniform2f(U[6], L.night, flash); g.uniform3fv(U[7], bolt); g.uniform1i(U[8], 1); g.uniform3f(U[9], A, (t - t0) * 0.012, (t0 - t) * 0.025); g.uniform1i(U[10], 0); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  };
 }
 
 class Component extends DCLogic {
@@ -1368,7 +1391,8 @@ class Component extends DCLogic {
     let last = performance.now();
     const loop = (t) => {
       this.raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (WEAK && t - last < 27) return; // 30 immagini al secondo
+      const dt = Math.min(WEAK ? 0.12 : 0.05, (t - last) / 1000); last = t; this.fr = (this.fr || 0) + 1;
       const s = this.state, still = this.rm.matches;
       // ora vera (o quella dell'anteprima), luce del sole e meteo del momento
       const real = new Date(), base = new Date(real.getFullYear(), real.getMonth(), real.getDate()).getTime(), want = s.tm !== null ? s.tm : s.lightMode === 'day' ? 720 : s.lightMode === 'night' ? 1320 : (real.getTime() - base) / 60000;
@@ -1383,18 +1407,18 @@ class Component extends DCLogic {
       } else this.wait = 0.5;
       let glow = 0; if (this.hit) { const h = this.hit; h.t += dt; glow = h.p * (h.t < 0.1 ? 1 : h.t < 0.19 ? 0.18 : h.t < 0.34 ? 0.85 : 0.85 * Math.exp(-(h.t - 0.34) * 5)); if (h.t > 1.6) this.hit = null; }
       this.flash = glow * 0.8; const bolt = this.hit ? [this.hit.x, Math.min(1, glow * 1.25), this.hit.s] : [0, 0, 1];
-      if (this.elVeil) this.elVeil.style.opacity = (1 - 0.4 * light.night).toFixed(2); if (this.ego) { const d = 1 - light.night, w = Math.max(0, light.sun[0] - light.sun[2]); this.ego.style.filter = `brightness(${(0.92 + 0.16 * d + 0.06 * Math.min(1, light.sun[0]) * d).toFixed(3)})`; }
+      if (this.elVeil) this.elVeil.style.opacity = (1 - 0.4 * light.night).toFixed(2); if (this.ego) { const d = 1 - light.night, w = Math.max(0, light.sun[0] - light.sun[2]); const br = (0.92 + 0.16 * d + 0.06 * Math.min(1, light.sun[0]) * d).toFixed(2); if (this.egoBr !== br) { this.egoBr = br; this.ego.style.filter = `brightness(${br})`; } }
       if (this.shade) this.shade.style.opacity = Math.min(1, 1 - light.night + glow * 0.3).toFixed(3);
       try { this.drive(still ? 0 : dt); } catch (e) { this.oops(e.message); }
       const off = s.dock !== 'auto', goal = s.full === 'auto' ? 640 : off ? 960 : 320, hidden = s.carplay || this.p > 0.985 || this.h > 0.985, ease = still || this.snap ? 1 : 1 - Math.exp(-dt * 5.5); this.snap = false;
       const near = (v, g, e) => (Math.abs(g - v) < e ? g : v + (g - v) * ease);
       this.cx = near(this.cx, goal, 0.3); this.p = this.glide(ease === 1); this.q = near(this.q, s.full === 'auto' ? 1 : 0, 0.002); this.r = near(this.r || 0, off && s.full !== 'auto' ? 1 : 0, 0.002); this.h = near(this.h || 0, off && s.full !== 'auto' && s.tab !== 'auto' ? 1 : 0, 0.002);
-      this.paint(); if (this.waveCv && !(still && this.waved)) { if (still) this.amp = 1; this.drawWave(still ? 1500 : t); this.waved = true; }
+      this.paint(); if (this.waveCv && !(still && this.waved) && !(WEAK && (this.fr % 2 || (!s.playing && this.amp < 0.004 && this.waved)))) { if (still) this.amp = 1; this.drawWave(still ? 1500 : t); this.waved = true; }
       
 if (this.canvas && !hidden) { this.road(this.sim, { light, bolt, fx: this.wfx, flash: this.flash, cx: this.cx - this.p * 190, cut: this.q > 0.001 || s.full === 'auto' ? 1280 : this.cx * 2 + 160 }); }
       if (this.sky) { if (s.day === 0 && !this.cfg.city) this.drawSky(still ? 30 : 30 + t / 1000, light, this.wfx, this.flash, bolt); else { const f = SKYFX[DAYS[s.day][1]]; this.drawSky(still ? 30 : 30 + t / 1000, mixWeather(lightAt(s.day ? new Date(base + s.day * 864e5 + 72e4 * 60) : real), f), f, 0, [0, 0, 1]); } }
       const kmh = this.kmhNow(), brake = this.sim.brake;
-      if (kmh !== s.kmh || brake !== s.brake) this.setState({ kmh, brake });
+      s.kmh = kmh; if (brake !== s.brake) this.setState({ brake }); // la velocita' non si mostra: niente ridisegno di tutta la pagina
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -1870,7 +1894,7 @@ const NavMap = (() => {
       // locali e semafori: solo negli stili accesi (niente palazzi in rilievo: troppo pesanti)
       const signs = !PAL.neon ? [] : [{ ...S, id: 'poi', type: 'symbol', 'source-layer': 'poi', minzoom: 15.5, filter: cls(['fuel', 'parking', 'hospital', 'pharmacy']), layout: { 'icon-image': ['match', ['get', 'class'], ...Object.entries(POI).flatMap(([k, v]) => [k, 'p-' + v[0]]), 'p-shop'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.42, 18, 0.62], 'icon-padding': 45, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] } },
         { id: 'sem', type: 'symbol', source: 's', minzoom: 16.3, layout: { 'icon-image': 'sem', 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.36, 18, 0.7], 'icon-allow-overlap': true, 'icon-ignore-placement': true } }];
-      this.m = new maplibregl.Map({ container: d, center: [14.25, 40.85], zoom: 14, attributionControl: false, trackResize: false, fadeDuration: 0, maxPitch: 60, pixelRatio: Math.min(1.25, FITK || 1),
+      this.m = new maplibregl.Map({ container: d, center: [14.25, 40.85], zoom: 14, attributionControl: false, trackResize: false, fadeDuration: 0, maxPitch: 60, pixelRatio: Math.min(WEAK ? 1 : 1.25, FITK || 1),
         style: { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: { o: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, r: E, n: E, j: E, s: E }, layers: [
           { id: 'bg', type: 'background', paint: { 'background-color': PAL.land } }, { ...S, id: 'wood', type: 'fill', 'source-layer': 'landcover', filter: cls(['wood', 'grass']), paint: { 'fill-color': PAL.park, 'fill-opacity': 0.6 } }, { ...S, id: 'park', type: 'fill', 'source-layer': 'park', paint: { 'fill-color': PAL.park } }, { ...S, id: 'water', type: 'fill', 'source-layer': 'water', paint: { 'fill-color': PAL.water } },
           { ...S, id: 'bld', type: 'fill', 'source-layer': 'building', minzoom: 15, paint: PAL.neon ? { 'fill-color': PAL.building, 'fill-outline-color': PAL.rim } : { 'fill-color': PAL.building, 'fill-opacity': 0.8 } }, road('minor', ['minor', 'service'], PAL.minor, w(0.3, 1.2, 10), 12), road('street', ['tertiary', 'secondary'], PAL.street, w(0.5, 2.4, 14), 10), road('major', ['primary', 'trunk'], PAL.major, w(0.8, 3.2, 16), 7), road('mot', ['motorway'], PAL.motorway, w(1, 3.6, 18), 5),
@@ -1935,7 +1959,7 @@ const NavMap = (() => {
   const turn = (a, b, k) => a + (((b - a) % 360 + 540) % 360 - 180) * k;
   const pointAt = (d) => { const c = route.cum, P = route.pts; if (P.length < 2) return { lat: P[0][0], lng: P[0][1], h: 0 }; let a = 0, b = c.length - 1; d = Math.max(0, Math.min(c[b], d)); while (b - a > 1) { const m = (a + b) >> 1; if (c[m] <= d) a = m; else b = m; } const t = (d - c[a]) / Math.max(0.01, c[b] - c[a]); return { lat: P[a][0] + (P[b][0] - P[a][0]) * t, lng: P[a][1] + (P[b][1] - P[a][1]) * t }; };
   function tick(now) {
-    requestAnimationFrame(tick); const dt = Math.min(0.1, (now - tl) / 1000); tl = now; if (!map || !me || !el.isConnected || document.hidden) { if (el.isConnected === false) seen = ''; return; }
+    requestAnimationFrame(tick); if (WEAK && now - tl < 27) return; const dt = Math.min(0.1, (now - tl) / 1000); tl = now; if (!map || !me || !el.isConnected || document.hidden) { if (el.isConnected === false) seen = ''; return; }
     const v = me.kmh > 3 ? me.kmh / 3.6 : 0, age = Math.max(0, (now - (me.at || now)) / 1000); let T, H1 = me.h || 0, rate = 5;
     if (on && route && joined && !off) {
       const est = Math.min(route.total, along + v * Math.min(1.6, age)); if (da === null || Math.abs(est - da) > 45) da = est; else da = Math.min(route.total, da + Math.max(0, v + (est - da) * 1.6) * dt);
@@ -2076,8 +2100,9 @@ const Keys = (() => {
   };
 })();
 </script><script>// Dati veri al posto delle simulazioni: velocita', meteo, radio, TV, liste, app esterne
-const VERSION = '1.68';
-let QUAL = 1; // definizione della grafica 3D, da 0,35 a 1
+const VERSION = '1.69';
+const STEPS = WEAK ? [0.7, 0.56, 0.44, 0.34] : [1, 0.62, 0.45]; // gradini di definizione della grafica 3D
+let QUAL = STEPS[WEAK ? 1 : 0];
 let DESH = 720; // altezza del disegno, larghezza sempre 1280
 let FITK = 1; // punti veri dello schermo per ogni punto del disegno
 const HOST = 'https://appassets.androidplatform.net';
@@ -2186,7 +2211,7 @@ class App extends Component {
     this.veil = {}; this.dkRef = (e) => { this.dkEl = e; }; this.ghRef = (e) => { this.elGhost = e; }; this.flRef = (e) => { this.elFly = e; }; this.cuRef = (e) => { this.elCur = e; }; this.vRef = { L: (e) => { this.veil.L = e; }, M: (e) => { this.veil.M = e; }, R: (e) => { this.veil.R = e; } }; this.setRef = (el) => { this.setBox = el; }; this.vidRef = (el) => { this.vid = el; }; this.webRef = (el) => { this.webBox = el; };
     this.sceneRef = (el) => { this.sceneHost = el; this.fresh(); }; /* scambio destra-sinistra: il nuovo cielo nasce prima che il vecchio se ne vada, quindi si azzera solo se e' sparito davvero */
     const keep = (k, f) => (el) => { if (el) { this[k] = el; if (f) f(); } else queueMicrotask(() => { if (this[k] && !this[k].isConnected) { this[k] = null; if (f) f(); } }); };
-    this.skyRef = keep('skyHost', () => this.fresh()); this.skyBox = keep('elSky'); this.webRef = keep('webBox'); this.casaRef = keep('casaBox'); this.emuRef = keep('emuBox'); this.emxRef = keep('elEmx'); this.low = this.cfg.gfx === 'light' || (this.cfg.gfx !== '3d' && this.cfg.lowV === VERSION); this.why = this.low ? 'il 3D non funzionava' : '';
+    this.skyRef = keep('skyHost', () => this.fresh()); this.skyBox = keep('elSky'); this.webRef = keep('webBox'); this.casaRef = keep('casaBox'); this.emuRef = keep('emuBox'); this.emxRef = keep('elEmx'); this.low = this.cfg.gfx === 'light' || (this.cfg.gfx !== '3d' && this.cfg.lowV === VERSION); this.why = this.low ? 'il 3D non funzionava' : ''; { const l = this.cfg.lvl; if (WEAK && l && l[0] === VERSION && STEPS.includes(l[1])) { QUAL = l[1]; this.eco = l[2] || 1; } }
     this.look(); NavMap.setVoice(this.cfg.voice === true);
     this.mapRef = (el) => { if (!el) return; this.mapHost = el; el.append(NavMap.el); NavMap.init(this.hooks(), this.cfg.gfx === 'light' ? 'flat' : 'vec'); };
     const i = N.json('info') || {}; this.info = i; this.cfg.spd = this.cfg.spdSet || (i.emu ? 'demo' : 'gps'); // sul simulatore l'auto cammina da sola, sulla radio comanda il GPS
@@ -2194,8 +2219,15 @@ class App extends Component {
   }
   // Strada e cielo: il 3D si disegna a parte e si copia su una tela normale, cosi' si vede se e' venuto bene.
   // Se la scheda grafica cede, resta nera o e' troppo lenta, subentra il disegno leggero: la strada c'e' sempre.
-  fresh() { for (const k of ['scene', 'sky']) { const h = this[k + 'Host'], v = this[k + 'View']; if (v && v.parentNode !== h) { v.remove(); this[k + 'View'] = null; if (k === 'sky') this.dropGl('sky'); } if (h && !this[k + 'View']) { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block'; h.append(c); this[k + 'View'] = c; } } this.canvas = this.sceneView; this.sky = this.skyView; }
-  dropGl(k) { const o = this[k + 'Gl']; this[k + 'Gl'] = null; if (!o) return; const g = o.c.getContext('webgl'), x = g && !g.isContextLost() && g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
+  // la grafica 3D sta direttamente nella pagina, senza copie; passando da una meta' all'altra si sposta, non si rifa'
+  fresh() {
+    for (const k of ['scene', 'sky']) {
+      const h = this[k + 'Host']; let v = this[k + 'View']; const o = this[k + 'Gl']; if (!h) { if (v) v.remove(); if (o) o.c.remove(); continue; } h.style.overflow = 'hidden';
+      if (!v) { v = this[k + 'View'] = document.createElement('canvas'); v.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block'; } if (v.parentNode !== h) h.append(v); if (o && o.c.parentNode !== h) h.append(o.c);
+    }
+    this.canvas = this.sceneHost ? this.sceneView : null; this.sky = this.skyHost ? this.skyView : null;
+  }
+  dropGl(k) { const o = this[k + 'Gl']; this[k + 'Gl'] = null; if (!o) return; o.c.remove(); const v = this[k + 'View']; if (v) v.style.display = 'block'; const g = o.c.getContext('webgl'), x = g && !g.isContextLost() && g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
   // controllo di ogni secondo: se la mappa o il lato destro dovrebbero vedersi e non ci sono, si rimettono e si annota perche'
   oops(t) { if (t && !/ResizeObserver/.test(t)) this.err = hhmm(Date.now()) + ' ' + String(t).slice(0, 140); }
   guard() {
@@ -2260,7 +2292,7 @@ class App extends Component {
     if (this.elSky && this.elSky.isConnected) {
       const g = span('meteo'), o = W || g.L ? 0 : 640, l = lay(g, YB), cut = this.elSky.firstElementChild, host = cut.firstElementChild;
       put(this.elSky, { left: l.X - o, top: l.Y, width: l.w, height: l.h, mask: l.m }); put(cut, { left: G, top: G - 10, width: l.w - 2 * G, height: YB + 10 }); dim(cut, g);
-      put(host, g.L ? { left: -g.x0 - 12, top: 10, width: mix(704, 1280, Math.min(1, g.e * 1.3)) + 24, height: 640 } : { left: 430 * (1 - g.e) - g.x0 - 12, top: 10, width: 850 + 430 * g.e + 24, height: 640 });
+      put(host, g.L ? { left: -g.x0 - 12, top: 10, width: mix(704, 1280, Math.min(1, g.e * 1.3)) + 24, height: 640 } : { left: 430 * (1 - g.e) - g.x0 - 52, top: 10, width: 850 + 430 * g.e + 64, height: 640 });
     }
     // Casa: come mappa e cielo, a filo dei bordi e sfumata al centro. La pagina vera segue le stesse misure (vedi pane)
     this.cs = {};
@@ -2294,7 +2326,7 @@ class App extends Component {
   settle() { this.p = this.glide(this.rm && this.rm.matches); this.spread(); const f = this.post; this.post = null; if (f) f(); }
   ghost(src, ms, top, bg) {
     if (!src || !this.elGhost) return; const a = src.querySelectorAll('canvas'); if (src.contains(NavMap.el)) NavMap.shot(); const g = src.cloneNode(true), b = g.querySelectorAll('canvas');
-    a.forEach((c, i) => { try { if (c.width && c.height) { b[i].width = c.width; b[i].height = c.height; b[i].getContext('2d').drawImage(c, 0, 0); } } catch (e) { /* resta vuoto */ } });
+    a.forEach((c, i) => { try { if (c.width && c.height && c.style.display !== 'none') { if (c.redo) c.redo(); b[i].width = c.width; b[i].height = c.height; b[i].getContext('2d').drawImage(c, 0, 0); } } catch (e) { /* resta vuoto */ } });
     g.querySelectorAll('[data-m]').forEach((e) => e.removeAttribute('data-m')); g.querySelectorAll('video,iframe').forEach((e) => e.remove()); g.querySelectorAll('*').forEach((e) => { if (e.style.animation) e.style.animation = 'none'; }); g.querySelectorAll('[data-b]').forEach((e) => e.removeAttribute('data-b')); if (bg) g.style.background = this.lt ? '#E9EEF4' : '#0B0C0E'; g.style.zIndex = '0'; g.style.transition = 'none'; g.setAttribute('aria-hidden', 'true');
     this.elGhost.style.zIndex = top ? '2' : '0'; this.elGhost.replaceChildren(g); const x = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }); x.onfinish = () => g.remove();
   }
@@ -2379,28 +2411,31 @@ class App extends Component {
   paintOn(k, make, run, soft) {
     const v = this[k + 'View']; if (!v || !v.parentNode) return; const W = v.parentNode.clientWidth, H = v.parentNode.clientHeight; if (!W || !H) return; const x = v.getContext('2d'), size = (w, h) => { if (v.width !== w) v.width = w; if (v.height !== h) v.height = h; };
     if (!this.low) try {
-      // misura decisa alla nascita: per cambiarla se ne crea una nuova (alcune schede grafiche ignorano il cambio)
-      const sc = k === 'scene', q = sc ? sceneR() : QUAL, bw = Math.round((sc ? W : 1280) * q), bh = Math.round(H * q); let o = this[k + 'Gl'];
+      // misura decisa alla nascita, al massimo previsto; per scendere si usa solo una parte del quadro e la si ingrandisce, senza rifare niente
+      const sc = k === 'scene', top = STEPS[0], q = sc ? Math.min(1.25, FITK * 1.15) * top : top, bw = Math.round((sc ? W : 1350) * q), bh = Math.round(H * q), part = Math.min(1, QUAL / top); let o = this[k + 'Gl'];
       if (o && (Math.abs(o.c.width - bw) > 1 || Math.abs(o.c.height - bh) > 1)) { this.dropGl(k); o = null; }
       if (!o) {
         const c = document.createElement('canvas'); for (const n of ['clientWidth', 'clientHeight']) Object.defineProperty(c, n, { get: () => (v.parentNode ? v.parentNode[n] : 0) });
-        c.width = bw; c.height = bh; c.q = c.vq = q; const d = make(c); if (!d) this.goLow('3D non disponibile', true); else o = this[k + 'Gl'] = { c, d, at: performance.now() + 250, n: 0 };
+        c.width = bw; c.height = bh; const d = make(c); if (!d) this.goLow('3D non disponibile', true); else { o = this[k + 'Gl'] = { c, d, at: performance.now() + 250, n: 0, css: '' }; v.parentNode.append(c); }
       }
       if (o) {
-        run(o.d); const w = sc ? bw : o.c.vw || bw, h = sc ? bh : o.c.vh || bh; size(w, h); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(o.c, 0, o.c.height - h, w, h, 0, 0, w, h); const t = performance.now(); if (t < o.at) return; o.at = t + 1200;
+        if (sc) { o.c.vw = Math.round(bw * part); o.c.vh = Math.round(bh * part); } o.c.q = q * part; o.c.redo = () => run(o.d); run(o.d);
+        const css = `position:absolute;left:0;bottom:0;display:block;width:${(sc ? W * bw / o.c.vw : bw / o.c.q).toFixed(2)}px;height:${(sc ? H * bh / o.c.vh : bh / o.c.q).toFixed(2)}px`; if (o.css !== css) { o.css = css; o.c.style.cssText = css; } if (v.style.display !== 'none') v.style.display = 'none';
+        const t = performance.now(); if (t < o.at) return; o.at = t + (o.n < 2 ? 1500 : 30000); const w = o.c.vw || bw, h = o.c.vh || bh;
         const g = o.c.getContext('webgl'); if (g.isContextLost()) { this.glFail(k, 'il 3D si è interrotto'); return; }
         const p = this.probe || (this.probe = document.createElement('canvas')); p.width = p.height = 8; const u = p.getContext('2d', { willReadFrequently: true }), cx = sc ? Math.max(0, this.cx - 220) / W * w : 0; u.drawImage(o.c, cx, o.c.height - h, (sc ? 440 / W : 1) * w, h * 0.9, 0, 0, 8, 8); const D = u.getImageData(0, 0, 8, 8).data; let m = 0, dark = 0; for (let i = 0; i < 256; i += 4) { const a = Math.max(D[i], D[i + 1], D[i + 2]); m = Math.max(m, a); if (a < 3) dark++; }
-        // prova del nove: un segno di colore nell'angolo piu' lontano, diverso ogni volta. Se non arriva, il disegno e' monco
-        const z = ++o.n % 2; g.enable(g.SCISSOR_TEST); g.scissor(bw - 6, bh - 6, 6, 6); g.clearColor(z, 1 - z, 0, 1); g.clear(g.COLOR_BUFFER_BIT); g.disable(g.SCISSOR_TEST); g.clearColor(0, 0, 0, 1); u.drawImage(o.c, bw - 5, 1, 4, 4, 0, 0, 8, 8); const E = u.getImageData(3, 3, 1, 1).data;
+        // prova del nove: un segno di colore nell'angolo piu' lontano, diverso ogni volta. Se non arriva, il disegno e' monco. Poi si ridisegna: non si vede mai
+        const z = ++o.n % 2, mark = (a, b) => { g.enable(g.SCISSOR_TEST); g.scissor(bw - 6, bh - 6, 6, 6); g.clearColor(a, b, 0, 1); g.clear(g.COLOR_BUFFER_BIT); g.disable(g.SCISSOR_TEST); g.clearColor(0, 0, 0, 1); }; mark(z, 1 - z); u.drawImage(o.c, bw - 5, 1, 4, 4, 0, 0, 8, 8); const E = u.getImageData(3, 3, 1, 1).data; mark(0, 0); run(o.d);
         if (E[z ? 0 : 1] < 150 || E[z ? 1 : 0] > 100) { this.glFail(k, 'il 3D disegna a metà'); return; }
         if (m < 12 || dark > 24) this.glFail(k, 'il 3D resta nero'); return;
       }
     } catch (e) { this.glFail(k, 'errore 3D: ' + e.message); return; }
-    const r = Math.min(1.5, Math.max(1, FITK)); size(Math.round(W * r), Math.round(H * r)); x.setTransform(r, 0, 0, r, 0, 0); soft(x, W, H);
+    const r = WEAK ? 0.6 : Math.min(1.5, Math.max(1, FITK)); if (v.style.display !== 'block') v.style.display = 'block'; size(Math.round(W * r), Math.round(H * r)); x.setTransform(r, 0, 0, r, 0, 0); soft(x, W, H);
   }
   // con la navigazione accanto, strada e cielo si ridisegnano a immagini alterne: la mappa resta fluida
-  road(sim, o) { this.odd = !this.odd; if (this.odd && NavMap.on && this.sees('mappe')) return; this.paintOn('scene', makeRenderer, (d) => d(sim, o), (x, W, H) => Road2D.draw(x, W, H, sim, o)); }
-  drawSky(t, L, f, flash, bolt) { if (this.odd && NavMap.on && this.sees('mappe')) return; this.paintOn('sky', makeSky, (d) => d(t, L, f, flash, bolt), (x, W, H) => Road2D.sky(x, W, H, t, L, f, flash)); }
+  // eco: ogni quante immagini si ridisegna la strada, quando la radio non ce la fa
+  road(sim, o) { this.odd = !this.odd; if (this.odd && NavMap.on && this.sees('mappe')) return; if (this.eco > 1 && this.fr % this.eco && this.p < 0.002 && this.q < 0.002) return; this.paintOn('scene', makeRenderer, (d) => d(sim, o), (x, W, H) => Road2D.draw(x, W, H, sim, o)); }
+  drawSky(t, L, f, flash, bolt) { if (WEAK && this.p < 0.002 && this.fr % ((f[1] > 0.02 || f[2] > 0.02 || flash > 0.01 ? 2 : 3) * (this.eco || 1))) return; if (this.odd && NavMap.on && this.sees('mappe')) return; this.paintOn('sky', makeSky, (d) => d(t, L, f, flash, bolt), (x, W, H) => Road2D.sky(x, W, H, t, L, f, flash)); }
   save(o) { Object.assign(this.cfg, o); DB.set('app', this.cfg); }
   say(t) { this.setState({ toast: t }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 3800); }
   // ---------- gruppi e ricerca, pronti anche per liste con decine di migliaia di voci ----------
@@ -2547,14 +2582,17 @@ class App extends Component {
     const goal = Math.max(0, (this.state.gps ? this.state.gps.kmh : 0) / 3.6), pv = q.v; stepSim(q, dt, false);
     q.s -= q.v * dt; q.v = pv + (goal - pv) * (1 - Math.exp(-dt * 2.2)); if (goal === 0 && q.v < 0.15) q.v = 0; q.s += q.v * dt; q.brake = goal < pv - 0.6 || q.v < 0.3 ? 1 : 0;
   }
-  // se le immagini vanno a scatti, si abbassa un po' alla volta la definizione della strada e del cielo
-  // le pause della finestra (PC occupato, finestra coperta o ridimensionata) non contano, e la definizione risale quando si puo'
+  // se le immagini vanno a scatti si scende di un gradino: prima la definizione, poi la frequenza della strada. Il livello trovato resta per la prossima accensione.
+  // Le immagini lentissime contano piu' di tutte; una pausa sola (finestra coperta, radio occupata) no: la peggiore si scarta
   pace() {
-    const t = performance.now(), dt = t - (this.pl || t); this.pl = t; if (dt < 220) { this.pa = (this.pa || 0) + dt; this.pn = (this.pn || 0) + 1; }
-    if (this.pa < 2500 || !this.pn) return; const f = this.pn / this.pa * 1000; this.pa = 0; this.pn = 0; this.fps = Math.round(f); if (document.hidden || t < 8000) return;
-    if (f >= 20) { this.slow = 0; if (f > 50 && !this.low && QUAL < 1) { if (++this.fast >= 8) { this.fast = 0; QUAL = QUAL < 0.6 ? 0.62 : 1; } } else this.fast = 0; return; }
-    this.fast = -12; if (this.low) { if (++this.slow >= 3) NavMap.thin(); return; } if (QUAL > 0.5) { QUAL = QUAL > 0.8 ? 0.62 : 0.45; return; }
-    if (this.cfg.gfx !== '3d' && ++this.slow >= 4) { this.goLow('il 3D andava a scatti'); this.slow = 0; if ((this.lowN = (this.lowN || 0) + 1) < 3) setTimeout(() => { if (this.low && this.why === 'il 3D andava a scatti') { this.low = false; this.why = ''; } }, 120000); }
+    const t = performance.now(), dt = t - (this.pl || t); this.pl = t; if (document.hidden || dt > 4000) { this.pa = this.pn = this.pm = 0; return; } this.pa = (this.pa || 0) + dt; this.pn = (this.pn || 0) + 1; this.pm = Math.max(this.pm || 0, dt);
+    if (this.pa < 1500 || this.pn < 4) return; const f = (this.pn - 1) / Math.max(1, this.pa - this.pm) * 1000; this.pa = this.pn = this.pm = 0; this.fps = Math.round(f); if (t < 6000) return;
+    const i = STEPS.indexOf(QUAL), n = STEPS.length - 1, keep = () => { if (WEAK) this.save({ lvl: [VERSION, QUAL, Math.min(2, this.eco || 1)] }); };
+    if (f >= (WEAK ? 23 : 20)) { this.slow = 0; if (f < (WEAK ? 27 : 50)) { this.fast = 0; return; } if (++this.fast < (this.eco > 1 ? 10 * (this.wasEco || 1) : 8)) return; this.fast = 0; if (this.eco > 1) { this.eco /= 2; keep(); } else if (!this.low && i > (this.roof || 0)) { QUAL = STEPS[i - 1]; keep(); } return; }
+    this.fast = -12; if (f < 10 ? false : ++this.slow < 2) return; this.slow = 0;
+    if (!this.low && i < n) { this.roof = i + 1; QUAL = STEPS[f < 10 ? n : i + 1]; keep(); return; }
+    if (WEAK && (this.eco || 1) < 8) { this.eco = (this.eco || 1) * 2; this.wasEco = Math.min(16, (this.wasEco || 0) * 2 || 1); NavMap.thin(); keep(); return; }
+    if (this.low) { NavMap.thin(); return; } if (!WEAK && this.cfg.gfx !== '3d') this.goLow('il 3D andava a scatti');
   }
   gpu() { try { const g = this.sceneGl.c.getContext('webgl'), x = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER); } catch (e) { return 'leggera (' + (this.why || 'scelta da te') + ')'; } }
   kmhNow() { return Math.round(this.sim.v * 3.6); }
@@ -2785,7 +2823,7 @@ class App extends Component {
       v.mtClean = () => { if (this.mtBusy) return; this.mtBusy = true; if (!N.call('clearCache')) { this.mtBusy = false; this.say('Non riesco a svuotarla'); } this.setState({}); setTimeout(() => { if (this.mtBusy) { this.mtBusy = false; this.setState({}); } }, 8000); }; v.mtApps = () => N.call('settings', 'storage'); }
     v.homeTxt = I.home ? 'Questa app è la Home' : 'Fa partire questa app all\'accensione'; v.setHome = () => N.call('settings', 'home'); v.openAndroid = () => N.call('settings', '');
     v.openApps = () => { this.pickTel = false; this.appsL = N.json('apps') || []; this.setState({ page: 'apps' }); }; if (v.showSet && s.cat === 'tel' && s.page !== 'apps') { if (this.btN === undefined) this.btN = N.call('btInfo', c.telApp || '') || ''; } else this.btN = undefined; v.btTxt = this.btN === 'direct' ? 'Bluetooth della radio, chiama da solo. Tocca per usare un\'altra app' : this.btN ? 'In uso: ' + this.btN : 'Da scegliere: tocca e indica l\'app per chiamare in Bluetooth'; v.btPick = () => { v.openApps(); this.pickTel = true; }; v.allApps = v.showApps ? (this.appsL || []).map(([name, pkg]) => ({ name, open: () => { if (this.pickTel) { this.pickTel = false; this.save({ telApp: pkg }); this.btN = undefined; this.setState({ page: 'main' }); this.say('Per chiamare userò ' + name); return; } N.call('launch', JSON.stringify([pkg]), '[]'); } })) : [];
-    const pickG = (g) => () => { this.save({ gfx: g, lowV: '' }); this.low = g === 'light'; this.why = ''; this.glN = 0; this.slow = 0; QUAL = 1; if (this.low) NavMap.light(); else NavMap.rich(); this.setState({}); };
+    const pickG = (g) => () => { this.save({ gfx: g, lowV: '' }); this.low = g === 'light'; this.why = ''; this.glN = 0; this.slow = 0; QUAL = STEPS[WEAK ? 1 : 0]; this.eco = 1; this.wasEco = 0; this.roof = 0; if (this.low) NavMap.light(); else NavMap.rich(); this.setState({}); };
     v.gfx = [['auto', 'Auto'], ['3d', '3D'], ['light', 'Leggera']].map(([k, t]) => { const on = (c.gfx || 'auto') === k; return { t, bg: on ? '#44474E' : 'transparent', fg: on ? '#FFFFFF' : '#B4B9C1', pick: pickG(k) }; }); v.gfxTxt = this.low ? 'In uso: leggera' + (this.why ? ', ' + this.why : '') : 'In uso: 3D';
     v.mapS = [['notte', 'Notte'], ['giorno', 'Giorno'], ['auto', 'Auto'], ['scura', 'Scura']].map(([k, t]) => { const on = this.mapNow() === k; return { t, bg: on ? '#44474E' : 'transparent', fg: on ? '#FFFFFF' : '#B4B9C1', on, pick: () => { this.save({ [this.mapKey()]: k }); NavMap.setStyle(this.mapLook()); this.setState({}); } }; });
     v.mapTxt = { notte: 'Blu acceso, percorso rosa', giorno: 'Chiara, percorso rosa', auto: 'Notte e giorno seguono il sole', scura: 'Quella di prima, percorso verde' }[this.mapNow()];
@@ -2819,7 +2857,7 @@ class App extends Component {
     v.ttKey = c.ttKey || ''; v.setTtKey = (e) => { this.save({ ttKey: e.target.value.trim() }); this.setState({}); };
     v.emuUrl = c.emuUrl || ''; v.setEmu = (e) => { this.save({ emuUrl: e.target.value.trim() }); N.call('paneHide', 'emu', false); this.setState(this.state.web && this.state.web.id === 'emu' ? { web: null } : {}); }; { const u = siteUrl(c.emuUrl); v.emuTxt = u ? 'Il tasto Emulatori apre ' + new URL(u).hostname : c.emuUrl ? 'Indirizzo incompleto: per ora il tasto apre Antstream' : 'Scrivi il sito da aprire con il tasto Emulatori. Vuoto: Antstream'; }
     v.ytKey = c.ytKey; v.setYtKey = (e) => { this.save({ ytKey: e.target.value.trim() }); this.setState({}); };
-    v.sysInfo = v.showSys ? ['Mappa: ' + NavMap.kind + ', ultimo problema: ' + (this.err || 'nessuno'), 'Versione dell\'app: ' + VERSION, 'Modello: ' + (I.model || 'browser'), 'Android: ' + (I.android || '-'), 'Schermo: ' + (I.screen || '-') + ', densità ' + (I.dpi || '-'), 'Area utile: ' + innerWidth + ' x ' + innerHeight + ' (x' + devicePixelRatio + ')', 'Motore web: ' + ((navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1] || '-'), 'Memoria: ' + (I.ram || '-'), 'Fluidità: ' + (this.fps || '-') + ' immagini al secondo, definizione ' + Math.round(QUAL * 100) + '%, riavvii grafica ' + (this.glN || 0), 'Grafica: ' + this.gpu()] : [];
+    v.sysInfo = v.showSys ? ['Mappa: ' + NavMap.kind + ', ultimo problema: ' + (this.err || 'nessuno'), 'Versione dell\'app: ' + VERSION, 'Modello: ' + (I.model || 'browser'), 'Android: ' + (I.android || '-'), 'Schermo: ' + (I.screen || '-') + ', densità ' + (I.dpi || '-'), 'Area utile: ' + innerWidth + ' x ' + innerHeight + ' (x' + devicePixelRatio + ')', 'Motore web: ' + ((navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1] || '-'), 'Memoria: ' + (I.ram || '-'), 'Fluidità: ' + (this.fps || '-') + ' immagini al secondo, definizione ' + Math.round(QUAL * 100) + '%' + (this.eco > 1 ? ', risparmio ' + this.eco : '') + ', riavvii grafica ' + (this.glN || 0), 'Grafica: ' + this.gpu()] : [];
     return v;
   }
 }
